@@ -156,7 +156,8 @@ jobs:
         run: |
           mkdir -p redirect/public
           jq -n --arg to "$API_URL" '{hosting: {public: "public",
-            redirects: [{source: "/:path*", destination: ($to + "/:path"), type: 302}]}}' \
+            redirects: [{source: "/", destination: $to, type: 302},
+              {source: "/:path*", destination: ($to + "/:path"), type: 302}]}}' \
             > redirect/firebase.json
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -170,7 +171,8 @@ jobs:
         run: |
           curl -fsS -H 'Accept: text/html' "$API_URL/flights" | grep -q '<app-root'
           for i in $(seq 1 10); do
-            [ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/login")" = 302 ] && exit 0
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/")" = 302 ] &&
+              [ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/login")" = 302 ] && exit 0
             sleep 3
           done
           echo "::error::$WEB_URL no redirige"
