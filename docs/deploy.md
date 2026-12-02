@@ -27,6 +27,33 @@ Roles del service account `deployer`: `run.admin`, `artifactregistry.writer`, `i
 
 Crea también: repositorio de Artifact Registry (Docker), los tres secretos en Secret Manager (`DATABASE_URL` de `app_rw` por el pooler 6543, `SUPABASE_PUBLISHABLE_KEY`, `CSRF_SECRET` ≥ 32 caracteres) y el sitio de Firebase Hosting.
 
+## Primer deploy: solo producción, sin dominio propio
+
+Valores para el proyecto `round-seeker-309101` (región `us-east1`, API `kata-api`, sitio de Hosting con el ID del proyecto):
+
+| Environment `production`          | Valor                                                                                  |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `GCP_PROJECT_ID`                  | `round-seeker-309101`                                                                  |
+| `GCP_REGION`                      | `us-east1`                                                                             |
+| `AR_REPOSITORY`                   | `kata`                                                                                 |
+| `WIF_PROVIDER`                    | `projects/741064653110/locations/global/workloadIdentityPools/github/providers/github` |
+| `WIF_SERVICE_ACCOUNT`             | `deployer@round-seeker-309101.iam.gserviceaccount.com`                                 |
+| `RUNTIME_SERVICE_ACCOUNT`         | `kata-api-runtime@round-seeker-309101.iam.gserviceaccount.com`                         |
+| `CLOUD_RUN_SERVICE`               | `kata-api`                                                                             |
+| `MIN_INSTANCES` / `MAX_INSTANCES` | `1` / `5`                                                                              |
+| `SUPABASE_URL`                    | `https://rdxotutspyciinwnrtqk.supabase.co`                                             |
+| `SECRET_DATABASE_URL`             | `kata-production-database-url`                                                         |
+| `SECRET_SUPABASE_PUBLISHABLE_KEY` | `kata-production-supabase-publishable-key`                                             |
+| `SECRET_CSRF_SECRET`              | `kata-production-csrf-secret`                                                          |
+| `FIREBASE_PROJECT`                | `round-seeker-309101`                                                                  |
+| `WEB_URL`                         | `https://round-seeker-309101.web.app`                                                  |
+| `CORS_ORIGINS`                    | `https://round-seeker-309101.web.app`                                                  |
+| `API_URL`                         | `https://kata-api-741064653110.us-east1.run.app`                                       |
+| `COOKIE_SAMESITE`                 | `none` (front y API en dominios distintos; con dominio propio, `lax`)                  |
+| **secreto** `DIRECT_URL`          | conexión de sesión (5432) del usuario `postgres.<ref>`                                 |
+
+Variables de **repositorio**: `DEPLOY_ENABLED=true` (staging queda apagado mientras no exista `STAGING_ENABLED=true`).
+
 ## Activar el deploy
 
 El workflow está apagado por defecto. Cuando GCP y los Environments estén configurados, crea la variable de **repositorio** `DEPLOY_ENABLED=true` (Settings → Secrets and variables → Actions → Variables).

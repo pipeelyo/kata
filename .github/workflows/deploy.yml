@@ -20,7 +20,7 @@ permissions:
 jobs:
   staging:
     # Apagado hasta configurar GCP: define la variable de repositorio DEPLOY_ENABLED=true (docs/deploy.md).
-    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: vars.DEPLOY_ENABLED == 'true' && vars.STAGING_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: staging
@@ -29,6 +29,8 @@ jobs:
 
   production:
     needs: staging
+    # Con staging apagado (STAGING_ENABLED != true) se omite y producción corre igual.
+    if: ${{ !cancelled() && !failure() && vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: production
