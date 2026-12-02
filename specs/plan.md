@@ -44,6 +44,7 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 - **Estado del vuelo:** lo cambia `PATCH /flights/:id/status`, solo `ADMIN`. «Agotado» también es manual.
 - **Expiración:** `pg_cron`, como dice el documento. Reemplaza el job de la API.
 - **Tablas:** se conservan las actuales; en la fase 7 se corrige el diagrama de datos.
+- **Respaldo:** refresco cada 4 s (no 5, como dice el documento) para que el desfase quede bajo 5 s.
 - **Un bloqueo por pasajero**, boleto solo en pantalla, dashboard con sesión.
 - Sin registro ni recuperación de contraseña.
 

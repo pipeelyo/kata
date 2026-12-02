@@ -42,8 +42,8 @@ El evento se escribe en la misma transacción que el cambio. Nada se publica por
 
 ## 5. Tiempo real que sobrevive a la caída del canal
 
-SSE con reconexión de espera creciente y, mientras el canal está caído, refresco cada 5 s. Al volver
-se pide el estado completo.
+SSE con reconexión de espera creciente y, mientras el canal está caído, refresco cada 4 s, de modo
+que el desfase quede por debajo de 5 s. Al volver se pide el estado completo.
 
 - Escenarios: T-1, T-2, T-3, T-4.
 - Se verifica: con el SSE cortado, la pantalla se actualiza en menos de 5 s.
