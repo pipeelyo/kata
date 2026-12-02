@@ -25,28 +25,25 @@ import { CITY, duration, money, STATUS } from '../ui/format';
       <form class="search" (ngSubmit)="search()">
         <label class="field">
           Origen
-          <input name="origin" list="airports" maxlength="3" required [(ngModel)]="origin" />
+          <select name="origin" required [(ngModel)]="origin">
+            @for (code of airports; track code) {
+              <option [value]="code">{{ cities[code] }} ({{ code }})</option>
+            }
+          </select>
         </label>
         <label class="field">
           Destino
-          <input
-            name="destination"
-            list="airports"
-            maxlength="3"
-            required
-            [(ngModel)]="destination"
-          />
+          <select name="destination" required [(ngModel)]="destination">
+            @for (code of airports; track code) {
+              <option [value]="code">{{ cities[code] }} ({{ code }})</option>
+            }
+          </select>
         </label>
         <label class="field">
           Fecha (UTC) <input name="date" type="date" required [(ngModel)]="date" />
         </label>
         <button class="btn" type="submit">Buscar vuelos</button>
       </form>
-      <datalist id="airports">
-        @for (code of airports; track code) {
-          <option [value]="code">{{ cities[code] }}</option>
-        }
-      </datalist>
     </section>
 
     @if (error()) {

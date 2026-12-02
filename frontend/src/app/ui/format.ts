@@ -7,7 +7,14 @@ export const STATUS: Record<FlightStatus, { label: string; icon: string }> = {
   SOLD_OUT: { label: 'Agotado', icon: '⊘' },
 };
 
-export const CITY: Record<string, string> = { BOG: 'Bogotá', MDE: 'Medellín', CTG: 'Cartagena' };
+export const CITY: Record<string, string> = {
+  BOG: 'Bogotá',
+  MDE: 'Medellín',
+  CTG: 'Cartagena',
+  CLO: 'Cali',
+  BAQ: 'Barranquilla',
+  PSO: 'Pasto',
+};
 
 export const money = (amount: number, currency: string): string =>
   `$ ${amount.toLocaleString('es-CO', { maximumFractionDigits: 0 })} ${currency}`;

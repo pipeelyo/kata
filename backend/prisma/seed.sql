@@ -22,6 +22,19 @@ FROM (VALUES ('KT10', 'BOG', 'MDE', 14, 'SCHEDULED'), ('KT20', 'BOG', 'MDE', 22,
      generate_series(0, 2) AS d
 ON CONFLICT DO NOTHING;
 
+-- El resto de rutas entre las seis ciudades, dos vuelos al día. BOG-MDE y BOG-CTG quedan como arriba:
+-- las pruebas cuentan con esos.
+WITH city(c) AS (VALUES ('BOG'), ('MDE'), ('CTG'), ('CLO'), ('BAQ'), ('PSO'))
+INSERT INTO flights.flights (id, code, origin, destination, departs_at, arrives_at, status)
+SELECT pg_temp.uid('flight' || a.c || b.c || s.slot || d), 'KR' || a.c || b.c || s.slot, a.c, b.c,
+       date_trunc('day', now(), 'UTC') + make_interval(days => d, hours => s.hour),
+       date_trunc('day', now(), 'UTC') + make_interval(days => d, hours => s.hour + 1),
+       'SCHEDULED'
+FROM city a JOIN city b ON a.c <> b.c AND NOT (a.c = 'BOG' AND b.c IN ('MDE', 'CTG')),
+     (VALUES (1, 13), (2, 21)) AS s(slot, hour),
+     generate_series(0, 2) AS d
+ON CONFLICT DO NOTHING;
+
 INSERT INTO flights.fares (id, flight_id, cabin, amount, currency)
 SELECT pg_temp.uid('fare' || id), id, 'economy', 189000, 'COP' FROM flights.flights
 ON CONFLICT DO NOTHING;
