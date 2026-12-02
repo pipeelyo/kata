@@ -39,18 +39,19 @@
   D.cont=dia(820,330,'Contenedores: Angular, Cloud Run con NestJS y Supabase',[
     B(20,110,170,92,'Angular (SPA)',['Componentes standalone,','signals y RxJS','Firebase Hosting']),
     B(260,40,290,270,'Cloud Run · NestJS',[],'zone'),
-    B(276,76,258,52,'API REST',['/auth · /flights · /reservations']),
+    B(276,76,258,52,'API REST',['/auth · /flights · /seats · /bookings']),
     B(276,138,258,74,'Stream SSE',['/events/stream (eventos en vivo)','LISTEN/NOTIFY entre instancias']),
     B(276,222,258,76,'Módulos hexagonales',['flights · reservations ·','identity · audit'],'main'),
     B(620,40,190,270,'Supabase · us-east',[],'zone'),
     B(636,76,158,58,'Auth y Storage',['login, refresh, JWKS']),
     B(636,152,158,52,'Supavisor',['pooler (transaction)']),
-    B(636,228,158,76,'Postgres',['un schema por módulo','auditoría append-only']),
+    B(636,228,158,76,'Postgres',['un schema por módulo','pg_cron · LISTEN/NOTIFY']),
     A([[190,122],[276,122]],'HTTPS',233,112),
     A([[276,185],[190,185]],'eventos SSE',233,175,{dash:true}),
     A([[534,105],[636,105]],'JWKS, login',585,95),
     A([[534,254],[560,254],[560,178],[636,178]],'Prisma',598,170),
-    A([[715,204],[715,228]])
+    A([[715,204],[715,228]]),
+    A([[534,196],[590,196],[590,290],[636,290]],'LISTEN directo',590,324)
   ]);
   /* Diagrama de secuencia estilo UML: participantes con estereotipo, barras de activación, marcos alt */
   function seq(parts,steps,label){
@@ -148,7 +149,7 @@
     ]}
   ],'Secuencia de HU2: dos usuarios disputan el asiento 12C');
   D.q3=seq([Pt('ang','Angular','comp','«cliente web»'),Pt('api','API Nest','comp','«componente»'),Pt('pg','Postgres','db','«datastore»'),Pt('sse','Stream SSE','q','«canal»'),Pt('oth','Otros clientes','comp','«cliente web»')],[
-    M('ang','api','POST /bookings + pago'),
+    M('ang','api','POST /bookings + clave'),
     M('api','pg','UPDATE asiento + reserva'),
     {t:'alt',c:'[bloqueo vigente y propio]',body:[
       M('pg','api','ok · código único',{r:1}),
@@ -170,12 +171,12 @@
     M('oth','api','bloquea o confirma'),
     M('api','sse','SeatHeld / SeatBooked',{p:1}),
     M('sse','dash','evento al instante',{p:1}),
-    {t:'self',p:'dash',l:'ajusta contadores'},
+    M('dash','api','GET …/occupancy'),
+    M('api','dash','conteos al día',{r:1}),
     NOTE('Cuando un bloqueo vence'),
-    M('pg','api','job libera + outbox',{p:1}),
+    M('pg','api','pg_cron libera; outbox',{p:1}),
     M('api','sse','SeatReleased',{p:1}),
-    M('sse','dash','baja bloqueados',{p:1}),
-    {t:'self',p:'dash',l:'ajusta contadores'}
+    M('sse','dash','evento; pide conteos',{p:1})
   ],'Secuencia de HU4: dashboard que reacciona a bloqueos, reservas y expiraciones');
 
   /* ===== Biblioteca UML: componentes, paquetes, despliegue y clases ===== */
@@ -243,18 +244,18 @@
     s+=u.cmp(8,250,120,100,'Angular SPA','«cliente web»',['Firebase Hosting','signals · RxJS'],'comp');
     s+=u.zone(156,20,720,606,'«node» API NestJS · Cloud Run (monolito modular)');
     s+=u.zone(168,56,156,472,'Adaptadores de entrada');
-    var A=[['Auth','«controller»',['login · refresh · logout']],['Reservations','«controller»',['hold · release · confirm']],['Flights','«controller»',['búsqueda · mapa · estado']],['SessionGuard','«guard»',['cookie + JWKS (jose)']],['Idempotency','«interceptor»',['Idempotency-Key']],['EventsStream','«controller»',['SSE por vuelo']]];
+    var A=[['Auth','«controller»',['login · refresh · logout']],['Reservations','«controller»',['mapa · hold · confirm']],['Flights','«controller»',['búsqueda · estado']],['JwtAuthGuard','«guard»',['cookie · rol']],['CsrfGuard','«guard»',['X-CSRF-Token']],['EventsStream','«controller»',['SSE por vuelo']]];
     A.forEach(function(a,i){s+=u.cmp(176,92+i*72,140,60,a[0],a[1],a[2],'comp');});
     s+=u.ar([[128,288],[168,288]],'HTTPS',148,280)+u.ar([[168,330],[128,330]],'SSE',148,322,{push:1});
     s+=u.zone(372,56,184,280,'Aplicación');
-    s+=u.cmp(380,92,168,152,'Comandos','«casos de uso»',['HoldSeat','ReleaseSeat','ConfirmBooking','ChangeFlightStatus','ExpireHolds'],'main');
+    s+=u.cmp(380,92,168,152,'Comandos','«casos de uso»',['HoldSeat','ReleaseSeat','ConfirmBooking','(idempotencia)','ChangeFlightStatus'],'main');
     s+=u.cmp(380,256,168,64,'Consultas','«queries»',['SearchFlights · GetSeatMap','GetOccupancy'],'comp');
     s+=u.zone(372,346,184,124,'Dominio (sin dependencias)');
     s+=u.cmp(380,368,168,90,'Entidades y reglas','«dominio»',['Seat (State) · Booking','Flight · BookingCode','Result de éxito o error'],'main');
     [[120,'PaymentGateway'],[148,'SeatRepository'],[176,'BookingRepository'],[204,'EventPublisher']].forEach(function(p){
       s+=u.ar([[548,p[0]],[580,p[0]]],'',0,0,{nohead:1})+u.ifc(586,p[0],p[1]);});
     s+=u.zone(724,56,140,472,'Adaptadores de salida');
-    var D=[[93,'FakePayment','pago ficticio'],[165,'PrismaSeats','UPDATE condicional'],[237,'PrismaBookings','transacción · único'],[309,'OutboxPublisher','evento en la misma tx'],[381,'PgNotifyBus','LISTEN / NOTIFY'],[455,'SseBroadcaster','difunde a clientes']];
+    var D=[[93,'FakePayment','pago ficticio'],[165,'PrismaSeats','UPDATE condicional'],[237,'PrismaBookings','transacción · único'],[309,'OutboxPublisher','evento en la misma tx'],[381,'RealtimeHub','LISTEN / NOTIFY'],[455,'SSE stream','difunde a clientes']];
     D.forEach(function(d){s+=u.cmp(732,d[0],124,54,d[1],'«adapter»',[d[2]],'comp');});
     s+=u.ar([[732,120],[592,120]],'',0,0,{dash:1});
     s+=u.ar([[732,192],[712,192],[712,148],[592,148]],'',0,0,{dash:1});
@@ -267,7 +268,7 @@
     s+=u.cmp(904,92,138,64,'Auth','«servicio»',['login · refresh · JWKS'],'comp');
     s+=u.cmp(904,176,138,56,'Supavisor','«pooler»',['transaction · :6543'],'comp');
     s+=u.cmp(904,252,138,168,'Postgres','«datastore»',['flights · reservations','platform · audit','identity','outbox · idempotency','LISTEN / NOTIFY'],'db');
-    s+=u.cmp(904,440,138,56,'pg_cron','«job»',['libera bloqueos'],'comp');
+    s+=u.cmp(904,440,138,56,'pg_cron','«job»',['libera y emite'],'comp');
     s+=u.ar([[856,192],[880,192],[880,204],[904,204]],'Prisma',880,184)+u.ar([[856,264],[880,264],[880,204]],'',0,0,{nohead:1})+u.ar([[856,336],[880,336],[880,264]],'',0,0,{nohead:1});
     s+=u.ar([[973,232],[973,252]])+u.ar([[856,408],[904,408]],'directa :5432',880,400)+u.ar([[973,440],[973,420]]);
     s+=u.ar([[316,122],[348,122],[348,46],[973,46],[973,92]],'login · refresh · JWKS',660,40);
@@ -278,23 +279,20 @@
   function dFront(){
     var s=U.open(1060,520,'Componentes del frontend Angular'),u=U;
     s+=u.zone(10,20,1040,440,'«node» Angular SPA · Firebase Hosting');
-    s+=u.zone(24,56,230,340,'Páginas (contenedores)')+u.zone(300,56,210,340,'Estado (facades)')+u.zone(556,56,260,340,'Núcleo (core)')+u.zone(862,56,176,340,'Backend NestJS');
-    [['FlightsPage','lista y filtros'],['SeatMapPage','mapa y temporizador'],['OccupancyPage','dashboard'],['LoginPage','sesión']].forEach(function(p,i){s+=u.cmp(36,92+i*72,206,60,p[0],'«container»',[p[1]],'comp');});
-    [['FlightsStore','vuelos y filtros'],['SeatMapStore','asientos · applyEvent()'],['OccupancyStore','conteos'],['SessionStore','usuario y rol']].forEach(function(p,i){s+=u.cmp(312,92+i*72,186,60,p[0],'«facade · signals»',[p[1]],'main');});
-    for(var i=0;i<4;i++){s+=u.ar([[242,122+i*72],[312,122+i*72]],i===0?'inyecta':'',277,114);}
-    s+=u.cmp(568,92,236,90,'ApiClient','«servicio»',['HttpClient','interceptores: credenciales y CSRF','cabecera Idempotency-Key'],'comp');
-    s+=u.cmp(568,200,236,120,'RealtimeService','«adapter»',['EventSource a Observable','retry con espera creciente','respaldo: refresco cada 5 s','reconcilia el mapa al reconectar'],'main');
-    s+=u.cmp(568,334,236,48,'authGuard','«guard»',['protege las rutas'],'comp');
+    s+=u.zone(24,56,230,340,'Páginas')+u.zone(300,56,210,340,'Estado')+u.zone(556,56,260,340,'Núcleo (core)')+u.zone(862,56,176,340,'Backend NestJS');
+    [['FlightsPage','lista y filtros'],['SeatMapPage','mapa y temporizador'],['OccupancyPage','dashboard'],['LoginPage','sesión']].forEach(function(p,i){s+=u.cmp(36,92+i*72,206,60,p[0],'«page»',[p[1]],'comp');});
+    s+=u.cmp(312,164,186,60,'SeatMapStore','«facade · signals»',['asientos · bloqueo · pago'],'main');
+    s+=u.cmp(312,250,186,60,'apply-event','«reducer»',['mapa por evento'],'main');
+    s+=u.ar([[242,194],[312,194]],'inyecta',277,186)+u.ar([[405,224],[405,250]]);
+    s+=u.cmp(568,92,236,76,'api · interceptor','«http»',['credenciales y CSRF','URL base'],'comp');
+    s+=u.cmp(568,190,236,120,'RealtimeService','«adapter»',['EventSource','retry con espera creciente','respaldo: refresco cada 4 s','al reconectar pide todo'],'main');
+    s+=u.cmp(568,334,236,48,'SessionStore','«servicio»',['sesión y guard de rutas'],'comp');
     s+=u.cmp(874,92,152,80,'REST API','«servicio»',['/flights · /seats','/bookings · /auth'],'comp');
     s+=u.cmp(874,200,152,70,'Stream SSE','«canal»',['/events/stream'],'q');
-    var ys=[112,184,256,328];
-    ys.forEach(function(y){s+=u.ar([[498,y],[524,y]],'',0,0,{nohead:1});});
-    s+=u.ar([[524,112],[524,328]],'',0,0,{nohead:1})+u.ar([[524,140],[568,140]],'HTTP',546,132);
-    [132,204,276].forEach(function(y){s+=u.ar([[540,y],[498,y]],'',0,0,{push:1});});
-    s+=u.ar([[568,260],[540,260],[540,132]],'',0,0,{push:1,nohead:1});
-    s+=u.ar([[804,140],[874,140]],'HTTPS',839,132)+u.ar([[874,240],[804,240]],'eventos SSE',839,232,{push:1});
-    s+=u.zone(24,404,792,56,'Presentación: reciben @Input y emiten @Output');
-    ['SeatCell','FlightCard','OccupancyBar','ConnectionBadge'].forEach(function(n,i){s+='<rect class="pk pk-comp" x="'+(330+i*140)+'" y="414" width="128" height="36" rx="6"/><text class="nm" x="'+(394+i*140)+'" y="437" text-anchor="middle">'+n+'</text>';});
+    s+=u.ar([[498,180],[536,180],[536,130],[568,130]],'HTTP',534,122)+u.ar([[568,240],[498,200]],'',0,0,{push:1});
+    s+=u.ar([[804,130],[874,130]],'HTTPS',839,122)+u.ar([[874,240],[804,240]],'eventos SSE',839,232,{push:1});
+    s+=u.zone(24,404,792,56,'Piezas de interfaz');
+    ['CheckoutPanel','ConnectionBadge'].forEach(function(n,i){s+='<rect class="pk pk-comp" x="'+(330+i*150)+'" y="414" width="138" height="36" rx="6"/><text class="nm" x="'+(399+i*150)+'" y="437" text-anchor="middle">'+n+'</text>';});
     s+=u.legend(20,490,[['ln','llamada'],['ln','evento en vivo','push'],['main','facade o adapter'],['comp','servicio o pieza']]);
     return s+'</svg>';}
 
@@ -307,11 +305,11 @@
     s+='<rect class="pk pk-comp" x="226" y="86" width="228" height="40" rx="6"/><text class="st" x="340" y="101" text-anchor="middle">«artifact»</text><text class="nm" x="340" y="116" text-anchor="middle">frontend-dist (Angular)</text>';
     s+=u.chips(226,140,[['cloud','Hosting'],['web','Angular'],['hex','TypeScript']],240);
     s+=u.node3(500,40,200,150,'«node»','Secret Manager');
-    s+='<text class="ds" x="512" y="96">DATABASE_URL</text><text class="ds" x="512" y="110">DIRECT_URL</text><text class="ds" x="512" y="124">COOKIE_SECRET</text>';
+    s+='<text class="ds" x="512" y="96">DATABASE_URL</text><text class="ds" x="512" y="110">LISTEN_DATABASE_URL</text><text class="ds" x="512" y="124">CSRF_SECRET</text>';
     s+=u.chips(512,140,[['lock','Secretos']],176);
     s+=u.node3(210,230,380,290,'«execution environment»',stg?'Cloud Run · servicio api (staging)':'Cloud Run · servicio api');
     s+='<rect class="pk pk-comp" x="226" y="284" width="338" height="150" rx="6"/><text class="st" x="395" y="300" text-anchor="middle">«artifact»</text><text class="nm" x="395" y="316" text-anchor="middle">Contenedor Docker · Node.js</text>';
-    ['NestJS: módulos hexagonales','API REST y stream SSE','guards, interceptores e idempotencia','Prisma Client',stg?'instancias: min 0 · max 2 (prueba entre instancias)':'instancias: min 1 · max 3 (tope propuesto)'].forEach(function(t,i){s+='<text class="ds" x="240" y="'+(340+i*17)+'">• '+esc(t)+'</text>';});
+    ['NestJS: módulos hexagonales','API REST y stream SSE','guards e idempotencia','Prisma Client',stg?'instancias: min 0 · max 2 (prueba entre instancias)':'instancias: min 1 · max 3 (tope propuesto)'].forEach(function(t,i){s+='<text class="ds" x="240" y="'+(340+i*17)+'">• '+esc(t)+'</text>';});
     s+=u.chips(226,452,[['cloud','Cloud Run'],['box','Docker'],['hex','Node.js'],['hex','NestJS'],['db','Prisma']],350);
     s+=u.node3(700,230,340,290,'«node»',stg?'Supabase · proyecto staging (gratuito)':'Supabase · us-east');
     s+=u.cmp(722,282,296,52,'Auth','«servicio»',['login · refresh · JWKS'],'comp')+u.cmp(722,346,296,52,'Supavisor','«pooler» · transaction · :6543',['conexiones de Prisma'],'comp');
@@ -349,41 +347,40 @@
 
   /* ---- Datos: diagrama de clases (tablas) ---- */
   function dDat(){
-    var s=U.open(1000,730,'Modelo de datos en UML: tablas por esquema'),u=U;
+    var s=U.open(1000,790,'Modelo de datos en UML: tablas por esquema'),u=U;
     function pk(x,y,w,h,n){return '<rect class="zn" x="'+x+'" y="'+(y+14)+'" width="'+w+'" height="'+(h-14)+'" rx="8"/><rect class="pg pg-y" x="'+x+'" y="'+y+'" width="'+(n.length*7.5+26)+'" height="20"/><text class="zt" x="'+(x+10)+'" y="'+(y+15)+'">'+esc(n)+'</text>';}
-    s+=pk(8,8,300,372,'esquema flights')+pk(328,8,320,444,'esquema reservations')+pk(668,8,324,380,'esquema platform')+pk(8,396,300,150,'esquema identity')+pk(328,472,320,248,'esquema audit');
-    s+=u.tbl(24,50,268,'b','flights',[['PK','id','uuid'],['','origin','text'],['','destination','text'],['','departs_at','timestamptz'],['','arrives_at','timestamptz'],['','status','flight_status']]);
+    s+=pk(8,8,300,372,'esquema flights')+pk(328,8,320,484,'esquema reservations')+pk(668,8,324,450,'esquema platform')+pk(8,396,300,196,'esquema identity')+pk(328,508,320,252,'esquema audit');
+    s+=u.tbl(24,50,268,'b','flights',[['PK','id','uuid'],['','code','text'],['','origin','text'],['','destination','text'],['','departs_at','timestamptz'],['','arrives_at','timestamptz'],['','status','flight_status']]);
     s+=u.tbl(24,236,268,'b','fares',[['PK','id','uuid'],['FK','flight_id','uuid'],['','cabin','text'],['','amount','numeric'],['','currency','text']]);
-    s+=u.tbl(344,50,288,'r','seats',[['PK','id','uuid'],['','flight_id','uuid'],['UQ','flight_id + label',''],['','status','seat_status'],['','held_by','uuid'],['','held_until','timestamptz']]);
-    s+=u.tbl(344,236,288,'r','bookings',[['PK','id','uuid'],['FK','seat_id','uuid'],['','user_id','uuid'],['UQ','code','text'],['UQ','idempotency_key','text'],['','payment_ref','text'],['','status','booking_status'],['','created_at','timestamptz']]);
-    s+=u.tbl(684,50,292,'o','outbox',[['PK','id','bigint'],['','type','text'],['','payload','jsonb'],['','created_at','timestamptz'],['','published_at','timestamptz']]);
-    s+=u.tbl(684,196,292,'o','idempotency_keys',[['PK','key + user_id',''],['','route','text'],['','request_hash','text'],['','state','en curso | listo'],['','response','jsonb'],['','expires_at','timestamptz']]);
-    s+=u.tbl(24,436,268,'b','profiles',[['PK','user_id','uuid'],['','role','text'],['','created_at','timestamptz']]);
-    s+=u.tbl(344,512,288,'g','events',[['PK','id','bigint'],['','actor_id','uuid'],['','action','text'],['','entity','text'],['','before','jsonb'],['','after','jsonb'],['','request_id','text'],['','at','timestamptz']]);
-    s+=u.ar([[158,236],[158,196]],'*',166,224,{an:'start'});s+='<text class="sl" x="166" y="206">1</text>';
+    s+=u.tbl(344,50,288,'r','seats',[['PK','id','uuid'],['','flight_id','uuid'],['UQ','flight_id + label',''],['','row','int'],['','status','seat_status'],['UQ','held_by (si HELD)','uuid'],['','held_until','timestamptz']]);
+    s+=u.tbl(344,236,288,'r','bookings',[['PK','id','uuid'],['UQ','code','text'],['','flight_id','uuid'],['FK','seat_id (única)','uuid'],['','user_id','uuid'],['UQ','user_id + idempotency_key',''],['','passenger_name','text'],['','payment_ref','text'],['','amount','numeric'],['','currency','text'],['','created_at','timestamptz']]);
+    s+=u.tbl(684,50,292,'o','outbox_events',[['PK','id','uuid'],['','aggregate_type','text'],['','aggregate_id','text'],['','type','text'],['','payload','jsonb'],['','actor_id','uuid'],['','request_id','text'],['','occurred_at','timestamptz'],['','published_at','timestamptz'],['','attempts','int']]);
+    s+=u.tbl(684,296,292,'o','idempotency_keys',[['PK','scope + key','text'],['','request_hash','text'],['','status','int'],['','response','jsonb'],['','created_at','timestamptz']]);
+    s+=u.tbl(24,436,268,'b','profiles',[['PK','id','uuid'],['UQ','email','text'],['','display_name','text'],['','role','role'],['','created_at','timestamptz'],['','updated_at','timestamptz']]);
+    s+=u.tbl(344,548,288,'g','events',[['PK','id','uuid'],['','actor_id','uuid'],['','action','text'],['','entity_type','text'],['','entity_id','text'],['','occurred_at','timestamptz'],['','before','jsonb'],['','after','jsonb'],['','request_id','text']]);
+    s+=u.ar([[158,236],[158,214]],'*',166,232,{an:'start'});s+='<text class="sl" x="166" y="224">1</text>';
     s+=u.ar([[344,100],[292,100]],'por valor',318,92,{dash:1});
-    s+=u.ar([[488,236],[488,222]],'',0,0);
-    s+='<text class="sl" x="496" y="232">0..1 activa</text><text class="sl" x="496" y="218">1</text>';
+    s+=u.ar([[488,236],[488,214]],'0..1',496,232,{an:'start'});
     s+=u.ar([[344,400],[318,400],[318,460],[292,460]],'por valor',318,392,{dash:1,an:'middle'});
-    s+=u.ar([[632,330],[684,330],[684,300]],'',0,0,{dash:1,nohead:1});
-    s+='<text class="sl" x="658" y="322" text-anchor="middle">misma clave</text>';
-    s+=u.ar([[344,572],[158,572],[158,516]],'por valor',250,564,{dash:1});
-    s+=u.legend(668,420,[['ln','llave foránea'],['ln','por valor','dash']]);
-    s+='<text class="ds" x="668" y="448">PK llave primaria · FK foránea · UQ única</text><text class="ds" x="668" y="466">Una reserva activa por asiento (índice parcial)</text><text class="ds" x="668" y="484">Sin llaves foráneas entre esquemas</text>';
+    s+=u.ar([[632,370],[684,370]],'',0,0,{dash:1,nohead:1});
+    s+='<text class="sl" x="658" y="362" text-anchor="middle">clave</text>';
+    s+=u.ar([[344,612],[158,612],[158,582]],'por valor',250,604,{dash:1});
+    s+=u.legend(668,490,[['ln','llave foránea'],['ln','por valor','dash']]);
+    s+='<text class="ds" x="668" y="518">PK llave primaria · FK foránea · UQ única</text><text class="ds" x="668" y="536">Una reserva por asiento</text><text class="ds" x="668" y="554">Un asiento bloqueado por pasajero (índice parcial)</text><text class="ds" x="668" y="572">Sin llaves foráneas entre esquemas</text>';
     return s+'</svg>';}
 
   /* ---- Desarrollo: diagrama de paquetes ---- */
   function dPkg(){
     var s=U.open(1000,920,'Vista de desarrollo: diagrama de paquetes'),u=U;
     function grp(y,h,t){return u.zone(20,y,760,h,t);}
-    s+=grp(20,282,'«package» backend/modules/reservations')+u.pkg(40,66,270,48,'infrastructure/http','controllers · guards · SSE','b')+u.pkg(40,126,270,48,'infrastructure/persistence','Prisma · outbox','b')+u.pkg(40,186,270,48,'infrastructure/payment','FakePaymentGateway','b')+u.pkg(40,246,270,48,'infrastructure/payment-real','pasarela real (futuro)','b',1);
+    s+=grp(20,282,'«package» backend/modules/reservations')+u.pkg(40,66,270,48,'interface','controllers · DTO','b')+u.pkg(40,126,270,48,'infrastructure','repositorios Prisma','b')+u.pkg(40,186,270,48,'infrastructure','FakePaymentGateway','b')+u.pkg(40,246,270,48,'infrastructure (futuro)','pasarela real (futuro)','b',1);
     s+=u.pkg(430,100,250,64,'application','comandos · consultas · puertos','b')+u.pkg(430,200,250,48,'domain','Seat · Booking · reglas','g');
     s+=u.ar([[310,90],[350,90],[350,110],[430,110]])+u.ar([[310,150],[360,150],[360,126],[430,126]])+u.ar([[310,210],[370,210],[370,142],[430,142]])+u.ar([[310,270],[380,270],[380,158],[430,158]],'',0,0,{dash:1})+u.ar([[555,164],[555,200]])+u.ar([[680,132],[810,132]]);
-    s+=grp(322,210,'«package» backend/modules/flights')+u.pkg(40,368,270,48,'infrastructure/http','controllers de búsqueda y estado','b')+u.pkg(40,428,270,48,'infrastructure/persistence','Prisma','b')+u.pkg(430,390,250,64,'application','SearchFlights · ChangeFlightStatus','b')+u.pkg(430,474,250,48,'domain','Flight · estado','g');
+    s+=grp(322,210,'«package» backend/modules/flights')+u.pkg(40,368,270,48,'interface','controllers de búsqueda y estado','b')+u.pkg(40,428,270,48,'infrastructure','Prisma','b')+u.pkg(430,390,250,64,'application','SearchFlights · ChangeFlightStatus','b')+u.pkg(430,474,250,48,'domain','Flight · estado','g');
     s+=u.ar([[310,392],[430,402]])+u.ar([[310,452],[360,452],[360,432],[430,432]])+u.ar([[555,454],[555,474]])+u.ar([[680,422],[810,422]]);
-    s+=grp(542,130,'«package» backend/modules/identity · audit · platform')+u.pkg(40,586,210,48,'identity','Supabase Auth · SessionGuard','b')+u.pkg(270,586,210,48,'audit','eventos solo inserción','b')+u.pkg(500,586,220,48,'platform','outbox · EventBus · idempotencia','b');
+    s+=grp(542,130,'«package» backend/modules/identity · audit · platform')+u.pkg(40,586,210,48,'identity','perfiles y roles','b')+u.pkg(270,586,210,48,'audit','eventos solo inserción','b')+u.pkg(500,586,220,48,'platform','sesión · outbox · SSE · idempotencia','b');
     s+=u.ar([[720,610],[810,610]]);
-    s+=grp(692,210,'«package» frontend (Angular)')+u.pkg(40,738,200,48,'features','páginas (contenedores)','b')+u.pkg(290,738,200,48,'state','facades con signals','b')+u.pkg(540,738,200,48,'core','ApiClient · Realtime · interceptores','b')+u.pkg(40,820,200,48,'ui','componentes de presentación','b');
+    s+=grp(692,210,'«package» frontend (Angular)')+u.pkg(40,738,200,48,'features','páginas y panel de pago','b')+u.pkg(290,738,200,48,'state','facade y reducer','b')+u.pkg(540,738,200,48,'core','api · Realtime · sesión','b')+u.pkg(40,820,200,48,'ui','badge y formatos','b');
     s+=u.ar([[240,762],[290,762]])+u.ar([[490,762],[540,762]])+u.ar([[140,786],[140,820]])+u.ar([[740,762],[810,762]]);
     s+='<rect class="pg pg-y" x="810" y="11" width="64" height="10"/><rect class="pg pg-y" x="810" y="20" width="180" height="882"/><text class="st" x="900" y="450" text-anchor="middle">«package»</text><text class="nm" x="900" y="466" text-anchor="middle">shared</text><text class="ds" x="900" y="484" text-anchor="middle">DTOs y tipos de eventos</text><text class="ds" x="900" y="498" text-anchor="middle">contratos REST y SSE</text>';
     s+=u.legend(20,910,[['b','adaptador o aplicación'],['g','dominio'],['ln','depende de'],['ln','opcional','dash']]);
@@ -520,11 +517,11 @@
     ['escenarios',c(8)+','+rows(9,1,5),20,'Escenarios secundarios: concurrencia, rendimiento y seguridad.\nNo leer la tabla completa.'],
     ['escenarios',c(8)+','+rows(9,6,10),20,'Disponibilidad, evolución, confirmación y tiempo real.\nSeñalar solo C-4 y T-4.']]],
   ['Tiempo real y SSE',5,[
-    ['solucion',blk(2),60,'SSE empuja los cambios; el cliente reserva por REST.\nEl refresco de 5 s es el respaldo.'],
+    ['solucion',blk(2),60,'SSE empuja los cambios; el cliente reserva por REST.\nEl refresco de 4 s es el respaldo.'],
     ['escenarios',c(5),60,'T-1: los demás ven el cambio en 1 s o menos (meta propuesta).\nOutbox, stream y LISTEN/NOTIFY.'],
     ['escenarios',c(6),60,'T-2: si el canal cae, reintento con espera creciente.\nDesfase máximo de 5 s y reconciliación al volver.'],
     ['vistas','#p-evt>h3,#e-ev',70,'Cuatro tipos de evento en el canal.\nLos eventos no llevan datos del titular.'],
-    ['vistas','#p-evt>h3,#e-api,#p-evt>p',50,'Contrato propuesto de la API REST y del stream.\nRecorrer las rutas por historia.']]],
+    ['vistas','#p-evt>h3,#e-api,#p-evt>p',50,'Contrato implementado de la API REST y del stream.\nRecorrer las rutas por historia.']]],
   ['Diagramas',7,[
     ['vistas',c(3)+',#p-ctx',30,'Quién usa el sistema y de qué depende.\nUsar «Ampliar» si hace falta.'],
     ['vistas','#p-cont',45,'Angular solo habla con la API de Nest.\nLISTEN/NOTIFY reparte eventos entre instancias.'],
@@ -533,7 +530,7 @@
     ['vistas','#p-seq>h3,#p-seq>p,#s-hu1',25,'HU1: lista por REST y cambios de estado por SSE.'],
     ['vistas','#p-seq>h3,#s-hu2',45,'HU2: dos usuarios disputan el 12C.\nEl segundo recibe 409 y recarga el mapa.'],
     ['vistas','#p-seq>h3,#s-hu3',40,'HU3: confirmación en una transacción.\nBloqueo vencido o ajeno: 409.'],
-    ['vistas','#p-seq>h3,#s-hu4',25,'HU4: conteos del servidor ajustados por evento.'],
+    ['vistas','#p-seq>h3,#s-hu4',25,'HU4: conteos del servidor, pedidos de nuevo ante cada evento.'],
     ['vistas','#p-dep>h3,#d-prod',40,'Firebase Hosting, Cloud Run y Supabase.\nSecretos en Secret Manager.'],
     ['vistas','#p-dep>h3,#d-stg',15,'Staging barato que escala a cero.'],
     ['vistas','#p-dep>h3,#d-ci',25,'Lint, fronteras, pruebas, imagen, migraciones y despliegue.\nSi falla, rollback.'],
@@ -556,8 +553,8 @@
     ['validacion',c(4),15,'X-1: concurrencia de bloqueo contra Postgres real.'],
     ['validacion',c(5),15,'X-2: propagación entre instancias y respaldo al cortar SSE.'],
     ['validacion',c(6),10,'X-3: prueba de carga con k6.'],
-    ['decisiones',c(5,10),30,'Ser claro con los supuestos, límites y pendientes.'],
-    ['resultados','',20,'Todavía no hay mediciones.\nCerrar y abrir preguntas.']]],
+    ['decisiones',c(5,12),30,'Ser claro con los supuestos, límites y pendientes.'],
+    ['resultados','',20,'Medido en local: 0 dobles titulares, p95 de 300 ms y desfase máximo de 3,98 s.\nX-3 sin medir. Cerrar y abrir preguntas.']]],
   ['Apoyo para preguntas',0,[
     ['trazabilidad',c(3,4),0,'Usar si preguntan cómo se cubre cada historia.'],
     ['trazabilidad',c(5,6),0,'Usar si preguntan por un requisito de calidad.'],

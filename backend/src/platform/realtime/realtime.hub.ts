@@ -49,7 +49,7 @@ export class RealtimeHub implements OnModuleInit, BeforeApplicationShutdown {
   private async listen(url: string): Promise<void> {
     const client = new pg.Client({ connectionString: url });
     client.on('notification', (n) => this.events$.next(JSON.parse(n.payload!) as FlightEvent));
-    // Si la conexión cae se reintenta; lo perdido lo corrige el refresco de los clientes.
+    // Si la conexión cae se reintenta; lo perdido se corrige cuando el cliente reconecta o recarga.
     client.on('error', (e) => {
       this.log.error(`LISTEN: ${e.message}`);
       if (!this.stopped) setTimeout(() => void this.listen(url), 2000).unref();

@@ -2,7 +2,7 @@
 
 Resumen del diseño y de las decisiones tal como quedaron implementadas. El análisis completo (escenarios, tácticas, vistas y trazabilidad) está en el [documento de arquitectura](https://pipeelyo.github.io/kata/). Las decisiones, una por una, en [adr/](adr/README.md); las especificaciones, en [../specs/](../specs/README.md).
 
-El documento publicado aún no recoge los cambios hechos al implementar (ver «Diferencias con el documento»).
+Los cambios hechos al implementar se resumen en «Diferencias con el documento» y en su sección 10.
 
 ## Diseño
 
@@ -67,10 +67,12 @@ En local, con dos instancias (2026-12-02): 0 asientos con más de un titular; p9
 | --------- | ------------------------- | ----------------------------------------- | ---------------------------------------- |
 | Respaldo  | refresco cada 5 s         | cada 4 s                                  | con 5 s exactos el desfase pasaba de 5 s |
 | Dashboard | ajusta conteos por evento | vuelve a pedir el conteo ante cada evento | no se desvía con eventos repetidos       |
-| Datos     | diagrama de datos         | se conservan las tablas del prototipo     | se corregirá el diagrama                 |
+| Datos     | diagrama de datos         | se conservan las tablas del prototipo     | se corrigió el diagrama                  |
 
 ## Límites conocidos
 
+- Un aviso perdido entre instancias con el canal activo no se corrige hasta reconectar o recargar.
+- El mapa de asientos no reacciona a un cambio de estado del vuelo; la API responde 409 al intentar bloquear.
 - Si el canal SSE muere sin que el navegador reciba error, la pantalla sigue en «En vivo» y no activa el respaldo.
 - El dashboard es por vuelo; el diseño visual mostraba un agregado que ni el documento ni los contratos incluyen.
 - La búsqueda usa el día en UTC: un vuelo nocturno de Colombia aparece al día siguiente.

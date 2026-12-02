@@ -10,8 +10,8 @@ Se trabaja una fase a la vez, con aprobación entre fases.
 | 3    | `plan.md`, `data-model.md`, `contracts/` | hecha       |
 | 4    | `tasks.md`                               | hecha       |
 | 5    | Implementación (`results.md`)            | hecha       |
-| 6    | `docs/architecture.md` y `docs/ia.md`    | en revisión |
-| 7    | Pages                                    | pendiente   |
+| 6    | `docs/architecture.md` y `docs/ia.md`    | hecha       |
+| 7    | Pages                                    | en revisión |
 
 ## Diseño del front
 

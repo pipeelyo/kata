@@ -14,7 +14,7 @@ SSE desde la API (un canal por vuelo). Entre instancias, `pg_notify` y `LISTEN` 
 
 - Solo hace falta empuje del servidor: no hay WebSocket ni broker.
 - Sin `LISTEN_DATABASE_URL` solo se puede usar una instancia.
-- Los avisos perdidos no se reenvían: los corrige la recarga del estado completo.
+- Los avisos perdidos no se reenvían: se corrigen al reconectar o recargar (con el canal activo no hay refresco periódico).
 - Límite: una conexión que muere sin error no se detecta; el latido de 25 s mantiene el canal abierto pero el cliente no lo vigila.
 
 ## Se revisa cuando
