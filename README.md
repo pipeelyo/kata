@@ -33,6 +33,8 @@ Cambiar el estado de un vuelo (solo ADMIN, con la cookie de sesión y el token C
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:54329/kata pnpm test
 ```
 
+Cobertura mínima exigida (CI falla por debajo): 90 % de líneas y ramas. En la API suma unitarias e integración, así que solo se mide con `TEST_DATABASE_URL`; en el front la miden las pruebas de `ng test`.
+
 Incluye la prueba de concurrencia: 20 solicitudes simultáneas sobre el mismo asiento dan un 200 y 19 respuestas 409 (`backend/test/reservations.e2e.spec.ts`). Mediciones: [specs/results.md](specs/results.md). La base debe estar migrada y con el seed (`pnpm local` lo hace). Sin `TEST_DATABASE_URL`, las pruebas contra Postgres se omiten.
 
 Resto de verificaciones: `pnpm lint`, `pnpm typecheck`, `pnpm boundaries`, `pnpm build`.

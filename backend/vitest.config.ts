@@ -5,6 +5,14 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
+    // La cifra suma unitarias e integración: sin base de datos no se mide ni se exige.
+    coverage: {
+      enabled: Boolean(process.env.TEST_DATABASE_URL),
+      include: ['src/**/*.ts'],
+      exclude: ['src/generated/**', 'src/**/*.spec.ts'],
+      reporter: ['text'],
+      thresholds: { lines: 90, branches: 90 },
+    },
     env: {
       NODE_ENV: 'test',
       CORS_ORIGINS: 'http://allowed.test',

@@ -52,7 +52,9 @@ export class RealtimeHub implements OnModuleInit, BeforeApplicationShutdown {
     // Si la conexión cae se reintenta; lo perdido se corrige cuando el cliente reconecta o recarga.
     client.on('error', (e) => {
       this.log.error(`LISTEN: ${e.message}`);
-      if (!this.stopped) setTimeout(() => void this.listen(url), 2000).unref();
+      // Se vuelve a mirar al disparar: el apagado puede llegar con el reintento ya programado.
+      const retry = () => void (this.stopped || this.listen(url));
+      if (!this.stopped) setTimeout(retry, 2000).unref();
     });
     try {
       await client.connect();
