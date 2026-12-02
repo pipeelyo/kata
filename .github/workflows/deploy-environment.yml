@@ -95,7 +95,7 @@ jobs:
             --max-instances "${{ env.MAX_INSTANCES || '5' }}" \
             --service-account "${{ env.RUNTIME_SERVICE_ACCOUNT }}" \
             --allow-unauthenticated \
-            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ env.CORS_ORIGINS }}@SUPABASE_URL=${{ env.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=lax" \
+            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ env.CORS_ORIGINS }}@SUPABASE_URL=${{ env.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=lax@OUTBOX_POLL_MS=300" \
             --set-secrets "DATABASE_URL=${{ env.SECRET_DATABASE_URL }}:latest,SUPABASE_PUBLISHABLE_KEY=${{ env.SECRET_SUPABASE_PUBLISHABLE_KEY }}:latest,CSRF_SECRET=${{ env.SECRET_CSRF_SECRET }}:latest${{ env.SECRET_LISTEN_DATABASE_URL && format(',LISTEN_DATABASE_URL={0}:latest', env.SECRET_LISTEN_DATABASE_URL) || '' }}"
 
       # 3) Health-check de la revisión nueva antes de darle tráfico real.

@@ -83,5 +83,6 @@ El workflow está apagado por defecto. Cuando GCP y los Environments estén conf
 
 - **Registro:** en Supabase, Authentication → proveedor Email, deja permitidos los registros nuevos. Con «Confirm email» apagado, la cuenta entra de inmediato; encendido, la pantalla pide revisar el correo (el envío integrado de Supabase tiene un límite muy bajo).
 - **Más de una instancia:** crea un secreto con la conexión **de sesión** de Supabase (puerto 5432, rol `app_rw`) y pon su nombre en la variable `SECRET_LISTEN_DATABASE_URL` del Environment. Sin él, un evento solo llega a los clientes de la instancia que lo procesó: usa entonces `MAX_INSTANCES=1`.
+- **Avisos en vivo:** el despliegue fija `OUTBOX_POLL_MS=300` (el valor medido en X-2). Con el valor por defecto, 2 s, un cambio podía tardar más de la meta de 1 s en verse.
 - **Jobs en segundo plano** (outbox y expiración de bloqueos): usa `MIN_INSTANCES=1`. Con facturación por petición, Cloud Run limita la CPU cuando no hay peticiones abiertas.
 - **Datos:** `prisma/seed.sql` es solo para local (crea usuarios de demostración); no lo ejecutes en producción. Carga vuelos y asientos propios.
