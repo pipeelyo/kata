@@ -62,6 +62,52 @@ describe('ingreso', () => {
   });
 });
 
+describe('registro', () => {
+  it('valida antes de enviar, crea la cuenta y avisa si falta confirmar', async () => {
+    setup();
+    const session = TestBed.inject(SessionStore);
+    const register = vi
+      .spyOn(session, 'register')
+      .mockRejectedValueOnce({ error: { message: 'No se pudo crear la cuenta.' } })
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    button(fixture, 'Crear cuenta').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(text(fixture)).toContain('Mínimo 8 caracteres');
+    const form = (fixture.nativeElement as HTMLElement).querySelector('form')!;
+    const type = (name: string, value: string) => {
+      const input = form.querySelector<HTMLInputElement>(`[name=${name}]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const send = async () => {
+      form.dispatchEvent(new Event('submit'));
+      await settle(fixture);
+    };
+
+    await send();
+    expect(register).not.toHaveBeenCalled();
+    expect(text(fixture)).toContain('Completa nombre');
+
+    const password = `Aa1-${crypto.randomUUID()}`;
+    type('name', ' Ana ');
+    type('email', 'ana@b.test');
+    type('password', password);
+    fixture.detectChanges();
+    await send();
+    expect(register).toHaveBeenLastCalledWith('Ana', 'ana@b.test', password);
+    expect(text(fixture)).toContain('No pudimos crear tu cuenta.');
+    await send();
+    expect(text(fixture)).not.toContain('No pudimos crear tu cuenta.');
+    await send();
+    expect(text(fixture)).toContain('Revisa tu correo.');
+    expect(text(fixture)).toContain('Ingresa a tu cuenta');
+  });
+});
+
 describe('búsqueda de vuelos', () => {
   it('carga al entrar, refleja eventos, reintenta y se desconecta', async () => {
     const { channel, http } = setup();

@@ -80,6 +80,32 @@ describe('sesión e interceptor', () => {
     expect(await result).toBeNull();
   });
 
+  it('registra: entra y guarda el nombre, o avisa que falta confirmar', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const csrf = async () => {
+      await settle();
+      http.match('/api/auth/csrf').forEach((r) => r.flush({ csrfToken: 't' }));
+    };
+
+    let result = session.register('Ana', user.email, crypto.randomUUID());
+    await csrf();
+    await reply('/api/auth/register', { user: null });
+    expect(await result).toBe(false);
+    expect(session.user()).toBeNull();
+
+    result = session.register('Ana', user.email, crypto.randomUUID());
+    await csrf();
+    await reply('/api/auth/register', { user });
+    await reply('/api/identity/profiles/me');
+    // Aunque el nombre no se guarde, la cuenta ya existe y se entra.
+    expect((await reply('/api/identity/profiles/me', {}, 500)).body).toEqual({
+      displayName: 'Ana',
+    });
+    expect(await result).toBe(true);
+    expect(session.user()).toEqual(user);
+    expect(navigate).toHaveBeenLastCalledWith('/');
+  });
+
   it('entra, sale y protege las rutas', async () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

@@ -7,6 +7,7 @@ import {
   type AuthProvider,
   InvalidCredentialsError,
   InvalidSessionError,
+  RegistrationError,
   type Session,
 } from './auth.types.js';
 
@@ -32,6 +33,12 @@ export class SupabaseAuthProvider implements AuthProvider {
     const { data, error } = await this.client().auth.signInWithPassword({ email, password });
     if (error) return this.fail(error, new InvalidCredentialsError());
     return ok(toSession(data.session));
+  }
+
+  async signUp(email: string, password: string): Promise<Result<Session | null>> {
+    const { data, error } = await this.client().auth.signUp({ email, password });
+    if (error) return this.fail(error, new RegistrationError());
+    return ok(data.session ? toSession(data.session) : null);
   }
 
   async refresh(refreshToken: string): Promise<Result<Session>> {

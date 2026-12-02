@@ -1,4 +1,4 @@
-// DTOs y tipos compartidos front-back. Se llenan con el primer módulo; a futuro, generados desde OpenAPI.
+// DTOs y tipos que usan la API y el front: contratos REST y eventos SSE.
 export interface ApiError {
   code: string;
   message: string;
@@ -16,6 +16,10 @@ export interface LoginRequest {
 }
 export interface AuthResponse {
   user: AuthUser;
+}
+export interface RegisterResponse {
+  /** `null`: la cuenta se creó y falta confirmar el correo. */
+  user: AuthUser | null;
 }
 export interface CsrfResponse {
   csrfToken: string;

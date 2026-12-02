@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { jwtVerify, SignJWT } from 'jose';
 import { err, ok, type Result } from '../../shared-kernel/index.js';
@@ -7,6 +8,7 @@ import {
   type AuthProvider,
   InvalidCredentialsError,
   InvalidSessionError,
+  RegistrationError,
   type Session,
 } from './auth.types.js';
 
@@ -18,6 +20,9 @@ export const LOCAL_USERS: AuthenticatedUser[] = [
 ];
 
 const TTL_S = 3600;
+
+/** Cuentas registradas en la demo: viven en memoria y las comparten proveedor y verificador. */
+const registered = new Map<string, { user: AuthenticatedUser; password: string }>();
 
 /**
  * Autenticación de demostración para correr todo sin Supabase (AUTH_MODE=local, rechazado en
@@ -33,8 +38,19 @@ export class LocalAuth implements AuthProvider {
   }
 
   async signIn(email: string, password: string): Promise<Result<Session>> {
-    const user = LOCAL_USERS.find((u) => u.email === email);
-    if (!user || password !== this.password) return err(new InvalidCredentialsError());
+    const account = registered.get(email);
+    const user = account?.user ?? LOCAL_USERS.find((u) => u.email === email);
+    const expected = account?.password ?? this.password;
+    if (!user || password !== expected) return err(new InvalidCredentialsError());
+    return ok(await this.session(user));
+  }
+
+  async signUp(email: string, password: string): Promise<Result<Session>> {
+    if (registered.has(email) || LOCAL_USERS.some((u) => u.email === email)) {
+      return err(new RegistrationError());
+    }
+    const user = { id: randomUUID(), email };
+    registered.set(email, { user, password });
     return ok(await this.session(user));
   }
 
@@ -49,7 +65,8 @@ export class LocalAuth implements AuthProvider {
     try {
       const { payload } = await jwtVerify(token, this.secret, { algorithms: ['HS256'] });
       if (payload.use !== use) return null;
-      return LOCAL_USERS.find((u) => u.id === payload.sub) ?? null;
+      const users = [...LOCAL_USERS, ...[...registered.values()].map((a) => a.user)];
+      return users.find((u) => u.id === payload.sub) ?? null;
     } catch {
       return null;
     }

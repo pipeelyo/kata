@@ -8,7 +8,7 @@ El front necesita sesión sin exponer tokens a JavaScript (XSS) y sin acoplarse 
 
 ## Decisión
 
-Nest expone `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` y `/auth/csrf`, y usa Supabase Auth como proveedor tras un puerto (`AuthProvider`). Los tokens viajan solo en cookies `httpOnly` + `Secure` + `SameSite` (con prefijo `__Host-` cuando son Secure); el JS nunca los ve. Los POST exigen un token CSRF firmado en doble envío (cookie + cabecera `X-CSRF-Token`). El JWT se verifica con `jose` (`createRemoteJWKSet`, solo algoritmos asimétricos, sin JWE). Los roles no salen del JWT: se resuelven desde `identity.profiles` mediante un puerto. El acceso es denegado por defecto (guard global; `@Public()` para excepciones).
+Nest expone `/auth/register` (público, 5 por minuto), `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` y `/auth/csrf`, y usa Supabase Auth como proveedor tras un puerto (`AuthProvider`). Los tokens viajan solo en cookies `httpOnly` + `Secure` + `SameSite` (con prefijo `__Host-` cuando son Secure); el JS nunca los ve. Los POST exigen un token CSRF firmado en doble envío (cookie + cabecera `X-CSRF-Token`). El JWT se verifica con `jose` (`createRemoteJWKSet`, solo algoritmos asimétricos, sin JWE). Los roles no salen del JWT: se resuelven desde `identity.profiles` mediante un puerto. El acceso es denegado por defecto (guard global; `@Public()` para excepciones).
 
 ## Consecuencias
 

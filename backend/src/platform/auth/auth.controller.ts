@@ -8,6 +8,7 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -15,7 +16,7 @@ import { AUTH_PROVIDER, type AuthenticatedUser, type AuthProvider } from './auth
 import { AuthCookies } from './cookies.js';
 import { CsrfService } from './csrf.service.js';
 import { CurrentUser } from './current-user.decorator.js';
-import { LoginDto } from './login.dto.js';
+import { LoginDto, RegisterDto } from './login.dto.js';
 import { Public } from './public.decorator.js';
 
 @Controller('auth')
@@ -45,6 +46,18 @@ export class AuthController {
     if (!result.ok) throw new UnauthorizedException(result.error.message);
     this.cookies.setSession(res, result.value);
     return { user: result.value.user }; // los tokens solo viajan en cookies httpOnly
+  }
+
+  // Alta pública: límite bajo para frenar la creación masiva de cuentas.
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('register')
+  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
+    const result = await this.provider.signUp(dto.email.toLowerCase(), dto.password);
+    if (!result.ok) throw new UnprocessableEntityException(result.error.message);
+    if (result.value) this.cookies.setSession(res, result.value);
+    return { user: result.value?.user ?? null }; // null: falta confirmar el correo
   }
 
   @Public()

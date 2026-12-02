@@ -26,9 +26,21 @@ export class InvalidSessionError extends DomainError {
   }
 }
 
+export class RegistrationError extends DomainError {
+  constructor() {
+    // Mensaje genérico: no confirma si el correo ya tiene cuenta.
+    super(
+      'REGISTRATION_FAILED',
+      'No se pudo crear la cuenta. Revisa los datos o inicia sesión si ya tienes una.',
+    );
+  }
+}
+
 /** Puerto: quién autentica. Hoy es Supabase Auth; el resto de la app no lo sabe. */
 export interface AuthProvider {
   signIn(email: string, password: string): Promise<Result<Session>>;
+  /** `null`: la cuenta se creó, pero hay que confirmar el correo antes de entrar. */
+  signUp(email: string, password: string): Promise<Result<Session | null>>;
   refresh(refreshToken: string): Promise<Result<Session>>;
   /** Mejor esfuerzo: revoca la sesión en el proveedor. */
   signOut(accessToken: string): Promise<void>;

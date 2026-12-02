@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthResponse, AuthUser } from '@repo/contracts';
+import { AuthResponse, AuthUser, RegisterResponse } from '@repo/contracts';
 import { firstValueFrom } from 'rxjs';
 import { apiUrl } from './api';
 
@@ -31,8 +31,27 @@ export class SessionStore {
     const res = await firstValueFrom(
       this.http.post<AuthResponse>(apiUrl('/auth/login'), { email, password }),
     );
-    await firstValueFrom(this.http.post(apiUrl('/identity/profiles/me'), {}));
-    this.user.set(res.user);
+    await this.enter(res.user);
+  }
+
+  /** Devuelve `false` si la cuenta quedó creada pero falta confirmar el correo. */
+  async register(displayName: string, email: string, password: string): Promise<boolean> {
+    const res = await firstValueFrom(
+      this.http.post<RegisterResponse>(apiUrl('/auth/register'), { email, password }),
+    );
+    if (!res.user) return false;
+    await this.enter(res.user, displayName);
+    return true;
+  }
+
+  private async enter(user: AuthUser, displayName?: string): Promise<void> {
+    const profile = apiUrl('/identity/profiles/me');
+    await firstValueFrom(this.http.post(profile, {}));
+    // La cuenta ya existe: si el nombre no se guarda, no se bloquea la entrada.
+    if (displayName) {
+      await firstValueFrom(this.http.patch(profile, { displayName })).catch(() => undefined);
+    }
+    this.user.set(user);
     await this.router.navigateByUrl('/');
   }
 

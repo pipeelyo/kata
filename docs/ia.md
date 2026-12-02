@@ -21,7 +21,7 @@ Desarrollo guiado por especificaciones: constitución → especificaciones → p
 - Boleto solo en pantalla, sin PDF.
 - 100.000 transacciones por día.
 - Un solo asiento bloqueado por pasajero, forzado por la API.
-- Dashboard visible para cualquier usuario con sesión; sin registro ni recuperación de contraseña (el Prompt 1 pedía registro).
+- Dashboard visible para cualquier usuario con sesión; sin registro ni recuperación de contraseña (el Prompt 1 pedía registro). El 2026-12-02 el autor pidió añadir el registro para presentarlo.
 - Estado del vuelo cambiado por un endpoint de administrador, también «agotado».
 - Expiración con `pg_cron`, como decía el documento (el prototipo usaba un job en la API).
 - Conservar las tablas y corregir después el diagrama de datos.
@@ -45,7 +45,7 @@ Desarrollo guiado por especificaciones: constitución → especificaciones → p
 
 - Sin nombre ni logo del banco; se usan los colores pedidos.
 - Dashboard por vuelo y no agregado de varios: ni el documento ni los contratos tienen ese dato.
-- Sin registro ni recuperación de contraseña.
+- Sin registro (añadido el 2026-12-02) ni recuperación de contraseña.
 - La tarjeta de prueba es de solo lectura y no se envía; el resultado del pago se elige.
 
 ## Diferencias entre el documento y lo implementado

@@ -75,6 +75,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
     expect(await roles.rolesFor(randomUUID())).toEqual([]);
   });
 
+  it('registro en modo local: crea la cuenta, entra, guarda el nombre y no la repite', async () => {
+    const agent = request.agent(t.app.getHttpServer());
+    const token = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
+    const email = `${randomUUID()}@cobertura.test`;
+    const password = `Aa1-${randomUUID()}`;
+    const post = (path: string) => agent.post(path).set('x-csrf-token', token);
+
+    const { body } = await post('/api/auth/register').send({ email, password }).expect(200);
+    try {
+      await post('/api/identity/profiles/me').expect(200);
+      const named = await agent
+        .patch('/api/identity/profiles/me')
+        .set('x-csrf-token', token)
+        .send({ displayName: 'Persona Nueva' })
+        .expect(200);
+      expect(named.body).toBeDefined();
+      expect((await agent.get('/api/identity/profiles/me').expect(200)).body).toMatchObject({
+        email,
+        displayName: 'Persona Nueva',
+        role: 'USER',
+      });
+      await post('/api/auth/register').send({ email, password }).expect(422);
+      await post('/api/auth/login').send({ email, password }).expect(200);
+    } finally {
+      await t.db.profile.deleteMany({ where: { id: body.user.id } });
+    }
+  });
+
   it('auditoría: filtros, fechas y cursor', async () => {
     const audit = t.app.get<AuditUseCases>(AUDIT_USE_CASES);
     for (let i = 0; i < 2; i++) {

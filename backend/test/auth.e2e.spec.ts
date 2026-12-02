@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
@@ -7,6 +8,7 @@ import { AppModule } from '../src/app.module.js';
 import {
   AUTH_PROVIDER,
   InvalidCredentialsError,
+  RegistrationError,
   type Session,
 } from '../src/platform/auth/auth.types.js';
 import { JWT_VERIFIER, JwtVerifier } from '../src/platform/auth/jwt-verifier.js';
@@ -22,6 +24,7 @@ describe('auth (e2e)', () => {
   const provider = {
     signIn: vi.fn(),
     refresh: vi.fn(),
+    signUp: vi.fn(),
     signOut: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -92,6 +95,33 @@ describe('auth (e2e)', () => {
       .send({ email: 'a@b.test', password: 'mal' })
       .expect(401);
     expect(res.body.message).toBe('Credenciales inválidas');
+  });
+
+  it('registro: entra con cookies, pide confirmar el correo o falla sin detallar', async () => {
+    const a = agent();
+    const t = await csrf(a);
+    const register = (password: string) =>
+      a.post('/api/auth/register').set('x-csrf-token', t).send({ email: 'A@b.test', password });
+    const strong = `Aa1-${randomUUID()}`;
+
+    await register('sinmayuscula1').expect(400);
+    await register('Corta1').expect(400);
+    expect(provider.signUp).not.toHaveBeenCalled();
+
+    provider.signUp.mockResolvedValueOnce(ok(session));
+    const entered = await register(strong).expect(200);
+    expect(provider.signUp).toHaveBeenLastCalledWith('a@b.test', strong);
+    expect(entered.body).toEqual({ user: session.user });
+    expect(entered.headers['set-cookie']).toBeDefined();
+
+    provider.signUp.mockResolvedValueOnce(ok(null));
+    const pending = await register(strong).expect(200);
+    expect(pending.body).toEqual({ user: null });
+    expect(pending.headers['set-cookie']).toBeUndefined();
+
+    provider.signUp.mockResolvedValueOnce(err(new RegistrationError()));
+    const failed = await register(strong).expect(422);
+    expect(failed.body.message).toContain('No se pudo crear la cuenta');
   });
 
   it('valida la entrada: email inválido y campos de más → 400', async () => {

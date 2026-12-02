@@ -135,6 +135,32 @@ main {
   margin: 48px auto;
   padding: 32px;
 }
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 24px;
+  border-radius: var(--radius);
+  background: var(--low);
+}
+.tabs button {
+  font:
+    600 15px 'Source Sans 3',
+    system-ui,
+    sans-serif;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabs button[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--primary);
+}
 .head {
   display: flex;
   flex-wrap: wrap;

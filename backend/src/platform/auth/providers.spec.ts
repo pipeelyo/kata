@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocalAuth } from './local-auth.js';
 import { SupabaseAuthProvider } from './supabase-auth.provider.js';
 
-const auth = { signInWithPassword: vi.fn(), refreshSession: vi.fn() };
+const auth = { signInWithPassword: vi.fn(), refreshSession: vi.fn(), signUp: vi.fn() };
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth }) }));
 
 const config = (values: Record<string, string>) => new ConfigService(values) as never;
@@ -51,6 +51,21 @@ describe('SupabaseAuthProvider', () => {
     await expect(provider.signIn('a', 'b')).rejects.toThrow('x');
     auth.signInWithPassword.mockResolvedValueOnce({ data: { session: null }, error: null });
     await expect(provider.signIn('a', 'b')).rejects.toThrow('no devolvió sesión');
+  });
+
+  it('registra: con sesión, pendiente de confirmar o rechazado', async () => {
+    auth.signUp.mockResolvedValueOnce({ data: { session: session('a@b.test') }, error: null });
+    expect(await provider.signUp('a@b.test', 'p')).toMatchObject({
+      ok: true,
+      value: { accessToken: 'a' },
+    });
+    auth.signUp.mockResolvedValueOnce({ data: { session: null }, error: null });
+    expect(await provider.signUp('a@b.test', 'p')).toEqual({ ok: true, value: null });
+    auth.signUp.mockResolvedValueOnce({ data: {}, error: apiError(422) });
+    expect(await provider.signUp('a@b.test', 'p')).toMatchObject({
+      ok: false,
+      error: { code: 'REGISTRATION_FAILED' },
+    });
   });
 
   it('renueva la sesión o la rechaza', async () => {

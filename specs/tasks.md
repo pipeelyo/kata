@@ -48,7 +48,7 @@ paralelo con las otras `[P]` del mismo bloque.
 | ID   | Tarea                                                                                                                | Depende de | Prueba                                                          | [P] |
 | ---- | -------------------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------- | --- |
 | T-15 | Tokens (fondo blanco, `#d71920`, `#f7931e`, `#1f6fb5`), tipografías y componentes base; sin logo ni nombre del banco | T-04       | build; contraste AA; búsqueda del nombre sin resultados         |     |
-| T-16 | Inicio de sesión, sin registro ni recuperación                                                                       | T-15       | entra y muestra el error de credenciales                        | [P] |
+| T-16 | Inicio de sesión (el registro se añadió el 2026-12-02)                                                               | T-15       | entra y muestra el error de credenciales                        | [P] |
 | T-17 | HU1: búsqueda con estado en vivo                                                                                     | T-13, T-15 | el reducer aplica `FlightStatusChanged`; revisión en navegador  | [P] |
 | T-18 | HU2: mapa 3 + 3, temporizador, teclado y estados sin depender del color                                              | T-07, T-15 | el reducer aplica los eventos de asiento; revisión en navegador | [P] |
 | T-19 | HU3: pago ficticio, boleto en pantalla y error 409                                                                   | T-10, T-15 | reintentar reutiliza la clave; revisión en navegador            | [P] |
