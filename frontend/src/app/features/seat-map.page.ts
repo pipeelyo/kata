@@ -16,8 +16,6 @@ import { ConnectionBadge } from '../ui/connection-badge';
 import { money, position } from '../ui/format';
 import { CheckoutPanel } from './checkout-panel';
 
-const COLUMNS = ['A', 'B', 'C', 'D', 'E', 'F'];
-
 @Component({
   imports: [RouterLink, ConnectionBadge, CheckoutPanel],
   providers: [SeatMapStore],
