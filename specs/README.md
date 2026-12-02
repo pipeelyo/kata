@@ -8,7 +8,7 @@ Se trabaja una fase a la vez, con aprobación entre fases.
 | 1     | `constitution.md`                        | hecha     |
 | 2     | `001-…` a `004-…` (HU1 a HU4)            | hecha     |
 | 3     | `plan.md`, `data-model.md`, `contracts/` | hecha     |
-| 4     | `tasks.md`                               | pendiente |
+| 4     | `tasks.md`                               | hecha     |
 | 5 a 7 | Implementación, documentos y Pages       | pendiente |
 
 ## Diseño del front
