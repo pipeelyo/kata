@@ -19,12 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-          POSTGRES_PASSWORD: postgres # base desechable de CI
-          POSTGRES_DB: kata
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
-    env:
       DIRECT_URL: postgresql://postgres:postgres@localhost:54329/kata
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:54329/kata
     steps:
