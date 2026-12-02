@@ -2,15 +2,16 @@
 
 Se trabaja una fase a la vez, con aprobación entre fases.
 
-| Fase  | Entregable                               | Estado      |
-| ----- | ---------------------------------------- | ----------- |
-| 0     | Preparación                              | hecha       |
-| 1     | `constitution.md`                        | hecha       |
-| 2     | `001-…` a `004-…` (HU1 a HU4)            | hecha       |
-| 3     | `plan.md`, `data-model.md`, `contracts/` | hecha       |
-| 4     | `tasks.md`                               | hecha       |
-| 5     | Implementación (`results.md`)            | en revisión |
-| 6 y 7 | Documentos y Pages                       | pendiente   |
+| Fase | Entregable                               | Estado      |
+| ---- | ---------------------------------------- | ----------- |
+| 0    | Preparación                              | hecha       |
+| 1    | `constitution.md`                        | hecha       |
+| 2    | `001-…` a `004-…` (HU1 a HU4)            | hecha       |
+| 3    | `plan.md`, `data-model.md`, `contracts/` | hecha       |
+| 4    | `tasks.md`                               | hecha       |
+| 5    | Implementación (`results.md`)            | hecha       |
+| 6    | `docs/architecture.md` y `docs/ia.md`    | en revisión |
+| 7    | Pages                                    | pendiente   |
 
 ## Diseño del front
 

@@ -1,22 +1,57 @@
 # Uso de IA
 
-Herramienta: Claude (Claude Code).
+Parte de la tabla de la sección 12 del [documento de arquitectura](https://pipeelyo.github.io/kata/), donde están los prompts.
 
-| Para qué                                 | Qué se aceptó                                                | Qué se corrigió |
-| ---------------------------------------- | ------------------------------------------------------------ | --------------- |
-| Arquitectura y documento de diseño       | Monolito modular, SSE con refresco cada 5 s, bloqueo atómico | Por completar   |
-| Base del repositorio (plataforma, CI/CD) | Por completar                                                | Por completar   |
-| Reservas, tiempo real y front Angular    | Por completar                                                | Por completar   |
+## Registro
 
-## Errores que las pruebas detectaron en el código generado
+| Herramienta   | Para qué se usó                                                  | Qué se aceptó                                                   | Qué se corrigió                                                      |
+| ------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Claude        | Arquitectura, diagramas y documento de diseño                    | Monolito modular, SSE con refresco de respaldo, bloqueo atómico | Nada antes de programar; los cambios salieron al implementar (abajo) |
+| Google Stitch | Diseño de pantallas (Prompt 1)                                   | El diseño tal como salió                                        | Nada en el diseño; al programarlo hubo diferencias (abajo)           |
+| Claude Code   | Base del repositorio: plataforma, CI/CD y despliegue (con React) | La base tal como salió                                          | Nada por parte del autor                                             |
+| Claude Code   | Especificaciones, backend, front Angular, pruebas y mediciones   | Las fases 0 a 5, aprobadas una a una                            | Decisiones del autor y errores detectados (abajo)                    |
 
-- La migración generada incluía el aviso de actualización del CLI de Prisma y no se podía aplicar.
-- Los ids de los datos de ejemplo no tenían forma de UUID y la API respondía 400 al mapa de asientos.
+## Cómo se trabajó
 
-## Puntos del documento de diseño resueltos al implementar
+Desarrollo guiado por especificaciones: constitución → especificaciones → plan y contratos → tareas → implementación (un commit por tarea). La IA se detenía al final de cada fase y esperaba aprobación; ante dudas o contradicciones preguntaba. El prototipo base (commit «Fase 0») se escribió antes de las especificaciones: es la única excepción a «prueba primero» y se declara en la [constitución](../specs/constitution.md).
 
-- Rutas: `/seats/:id/hold` y `/bookings` (no `/reservations`).
-- La lista de vuelos usa el stream sin `flightId`.
-- La expiración la hace un job de la API, no `pg_cron`.
-- La confirmación exige asiento en estado `HELD`.
-- La clave de idempotencia es única por usuario.
+## Decisiones que tomó el autor cuando la IA preguntó
+
+- Usar el prototipo ya generado como punto de partida en lugar de rehacerlo.
+- Boleto solo en pantalla, sin PDF.
+- 100.000 transacciones por día.
+- Un solo asiento bloqueado por pasajero, forzado por la API.
+- Dashboard visible para cualquier usuario con sesión; sin registro ni recuperación de contraseña (el Prompt 1 pedía registro).
+- Estado del vuelo cambiado por un endpoint de administrador, también «agotado».
+- Expiración con `pg_cron`, como decía el documento (el prototipo usaba un job en la API).
+- Conservar las tablas y corregir después el diagrama de datos.
+- Refrescar cada 4 s en vez de 5 s con el canal caído.
+
+## Errores de la IA y cómo se detectaron
+
+| Error                                                                       | Cómo se detectó                      |
+| --------------------------------------------------------------------------- | ------------------------------------ |
+| La migración generada incluía el aviso del CLI de Prisma y no se aplicaba   | Pruebas                              |
+| Ids de ejemplo sin forma de UUID: el mapa de asientos respondía 400         | Pruebas                              |
+| Una prueba del seed borraba todas las filas y bloqueaba pruebas en paralelo | Pruebas                              |
+| Dos errores de lint llegaron a un commit                                    | `pnpm lint`                          |
+| Un cambio dejó inválido el YAML de CI                                       | Revisión con Prettier antes del push |
+| CI aplicaba migraciones pero no el seed que las pruebas necesitan           | Revisión y ensayo con base vacía     |
+| La instancia no terminaba de apagarse con un canal SSE abierto              | Experimento X-2                      |
+| El mapa de asientos se desbordaba en 375 px                                 | Revisión en navegador                |
+| Una primera medición del respaldo no cortaba el canal y se descartó         | No hubo ningún refresco              |
+
+## Diferencias entre el diseño de Stitch y lo programado
+
+- Sin nombre ni logo del banco; se usan los colores pedidos.
+- Dashboard por vuelo y no agregado de varios: ni el documento ni los contratos tienen ese dato.
+- Sin registro ni recuperación de contraseña.
+- La tarjeta de prueba es de solo lectura y no se envía; el resultado del pago se elige.
+
+## Diferencias entre el documento y lo implementado
+
+En [architecture.md](architecture.md#diferencias-con-el-documento). Durante el prototipo base se habían cambiado además las rutas a `/seats/:id/hold` y `/bookings`, y se hizo la clave de idempotencia única por usuario.
+
+## Qué no se verificó
+
+La imagen Docker de la API y CI en GitHub con estos cambios, Supabase, el despliegue en Cloud Run y la carga (X-3).
