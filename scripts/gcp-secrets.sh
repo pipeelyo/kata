@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Crea en Secret Manager los secretos de un entorno. Los valores NO pasan por argumentos ni por el
 # historial: CSRF_SECRET se genera aquí y los otros dos se piden sin eco.
-# Uso: PROJECT=<id-proyecto> ./scripts/gcp-secrets.sh staging|production
+# Uso: PROJECT=<id-proyecto> ./scripts/gcp-secrets.sh staging|production [db]
+#      "db" = solo pide y guarda DATABASE_URL (para corregirla sin repetir lo demás).
 set -euo pipefail
 
 ENV_NAME="${1:?Uso: gcp-secrets.sh staging|production}"
@@ -17,7 +18,9 @@ put() {
 }
 
 echo "==> Secretos de $ENV_NAME en $PROJECT"
-openssl rand -base64 48 | tr -d '\n' | put "kata-$ENV_NAME-csrf-secret"
+if [ "${2:-all}" != "db" ]; then
+  openssl rand -base64 48 | tr -d '\n' | put "kata-$ENV_NAME-csrf-secret"
+fi
 
 # ask <etiqueta> <prefijo esperado> : lee sin eco y rechaza lo que no tenga la forma correcta.
 ask() {
@@ -30,8 +33,10 @@ ask() {
   done
 }
 
+if [ "${2:-all}" != "db" ]; then
 echo "1/2 Clave publicable de Supabase (Project Settings → API Keys), empieza por sb_publishable_"
 ask "SUPABASE_PUBLISHABLE_KEY" "sb_publishable_" | put "kata-$ENV_NAME-supabase-publishable-key"
+fi
 
 echo "2/2 URL COMPLETA del pooler con el rol app_rw, puerto 6543, empieza por postgresql://"
 echo "    (no solo la contraseña): postgresql://app_rw.<ref>:<contraseña>@<host>:6543/postgres"
