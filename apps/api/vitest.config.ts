@@ -13,6 +13,7 @@ export default defineConfig({
       SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
       CSRF_SECRET: 'test-secret-test-secret-test-secret-123',
       COOKIE_SECURE: 'false',
+      OUTBOX_POLL_MS: '0',
     },
   },
   plugins: [swc.vite({ module: { type: 'es6' } })],

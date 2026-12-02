@@ -1,23 +1,22 @@
 import { Global, Module } from '@nestjs/common';
-import {
-  CLOCK,
-  DOMAIN_EVENT_PUBLISHER,
-  type DomainEvent,
-  type DomainEventPublisher,
-  systemClock,
-} from '../../shared-kernel/index.js';
-
-/** PROVISIONAL (etapa 5): descarta los eventos. La etapa 6 lo reemplaza por el outbox. */
-class DiscardingEventPublisher implements DomainEventPublisher {
-  async publish(_events: DomainEvent[]): Promise<void> {}
-}
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { CLOCK, DOMAIN_EVENT_PUBLISHER, systemClock } from '../../shared-kernel/index.js';
+import { EVENT_BUS, InMemoryEventBus } from './event-bus.js';
+import { InTransactionHandlers } from './in-transaction-handlers.js';
+import { OutboxEventPublisher } from './outbox-event-publisher.js';
+import { OutboxPoller } from './outbox-poller.js';
+import { RequestContextInterceptor } from './request-context.js';
 
 @Global()
 @Module({
   providers: [
     { provide: CLOCK, useValue: systemClock },
-    { provide: DOMAIN_EVENT_PUBLISHER, useClass: DiscardingEventPublisher },
+    { provide: EVENT_BUS, useClass: InMemoryEventBus },
+    InTransactionHandlers,
+    OutboxPoller,
+    { provide: DOMAIN_EVENT_PUBLISHER, useClass: OutboxEventPublisher },
+    { provide: APP_INTERCEPTOR, useClass: RequestContextInterceptor },
   ],
-  exports: [CLOCK, DOMAIN_EVENT_PUBLISHER],
+  exports: [CLOCK, EVENT_BUS, InTransactionHandlers, DOMAIN_EVENT_PUBLISHER],
 })
 export class EventsModule {}

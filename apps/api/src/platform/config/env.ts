@@ -19,6 +19,10 @@ const schema = z
     DATABASE_URL: z.string().startsWith('postgres'),
     // Conexiones máximas de esta instancia; bajo, porque Supavisor ya agrupa.
     DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
+    // Outbox: cada cuánto se leen eventos pendientes (0 = apagado), tamaño de lote y reintentos.
+    OUTBOX_POLL_MS: z.coerce.number().int().min(0).default(2000),
+    OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(200).default(20),
+    OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
     // Supabase Auth: solo se usa desde el servidor.
     SUPABASE_URL: z.url(),
     SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
