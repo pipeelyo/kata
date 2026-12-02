@@ -1,7 +1,7 @@
 /**
  * Fronteras de la arquitectura (decisión 8). Se verifican en CI con `pnpm boundaries`.
  *
- *   shared-kernel  ←  platform  ←  modules/*  ←  app.module
+ *   shared-kernel  ←  platform  ←  modules/*  ←  composition, app.module
  *   (puro)            (puertos e infraestructura)   (cada módulo aislado de los otros)
  *
  * Dentro de un módulo:  domain ← application ← infrastructure / interface
@@ -14,12 +14,12 @@ const forbidden = [
   {
     name: 'no-cross-module',
     comment:
-      'Un módulo nunca importa el dominio/infraestructura de otro: solo su API pública (index.ts) o eventos.',
+      'Un módulo nunca importa otro: se unen en src/composition (puertos) o hablan por eventos.',
     severity: 'error',
     from: { path: '^src/modules/([^/]+)/', pathNot: NOT_TEST },
     to: {
       path: '^src/modules/([^/]+)/',
-      pathNot: ['^src/modules/$1/', '^src/modules/[^/]+/index\\.ts$'],
+      pathNot: '^src/modules/$1/',
     },
   },
   {

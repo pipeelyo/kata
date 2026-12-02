@@ -77,4 +77,4 @@ Copia `backend/.env.example` a `backend/.env`, rellénalo y ejecuta `pnpm --filt
 
 ## Añadir un módulo
 
-Parte de [docs/module-template/notes](docs/module-template/notes). Reglas, verificadas por `pnpm boundaries`: solo se importa el `index.ts` de otro módulo, sin JOINs ni FKs entre schemas, y el dominio no depende de frameworks.
+Parte de [docs/module-template/notes](docs/module-template/notes). Reglas, verificadas por `pnpm boundaries`: un módulo no importa a otro (se unen en `backend/src/composition`), sin JOINs ni FKs entre schemas, y el dominio no depende de frameworks.

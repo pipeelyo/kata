@@ -10,7 +10,6 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../shared-kernel/index.js';
-import { FlightsModule } from '../flights/index.js';
 import { ConfirmBooking } from './application/confirm-booking.js';
 import { HoldSeat } from './application/hold-seat.js';
 import {
@@ -25,11 +24,7 @@ import {
 } from './application/ports.js';
 import { GetOccupancy, GetSeatMap } from './application/queries.js';
 import { ExpireHolds, ReleaseSeat } from './application/release-seats.js';
-import {
-  FakePaymentGateway,
-  FlightsModuleGate,
-  PrismaBookingRepository,
-} from './infrastructure/adapters.js';
+import { FakePaymentGateway, PrismaBookingRepository } from './infrastructure/adapters.js';
 import { HoldExpiryJob } from './infrastructure/hold-expiry.job.js';
 import { PrismaSeatRepository } from './infrastructure/prisma-seat.repository.js';
 import { ReservationsController } from './interface/reservations.controller.js';
@@ -37,12 +32,10 @@ import { ReservationsController } from './interface/reservations.controller.js';
 const COMMON = [UNIT_OF_WORK, DOMAIN_EVENT_PUBLISHER, CLOCK];
 
 @Module({
-  imports: [FlightsModule],
   controllers: [ReservationsController],
   providers: [
     { provide: SEAT_REPOSITORY, useClass: PrismaSeatRepository },
     { provide: BOOKING_REPOSITORY, useClass: PrismaBookingRepository },
-    { provide: FLIGHT_GATE, useClass: FlightsModuleGate },
     { provide: PAYMENT_GATEWAY, useClass: FakePaymentGateway },
     {
       provide: HoldSeat,

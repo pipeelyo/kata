@@ -61,11 +61,21 @@ describe('dependency-cruiser: fronteras entre módulos', () => {
     ).toContain('no-cross-module');
   });
 
-  it('permite importar la API pública (index.ts) de otro módulo', async () => {
+  it('falla incluso al importar el index.ts de otro módulo', async () => {
     expect(
       await violations({
         'src/modules/a/infrastructure/use.ts': `import { api } from '../../b/index.js'; export const x = api;`,
         'src/modules/b/index.ts': `export const api = 1;`,
+      }),
+    ).toContain('no-cross-module');
+  });
+
+  it('permite que la composición, fuera de los módulos, una dos de ellos', async () => {
+    expect(
+      await violations({
+        'src/composition/wire.ts': `import { a } from '../modules/a/index.js'; import { b } from '../modules/b/index.js'; export const x = [a, b];`,
+        'src/modules/a/index.ts': `export const a = 1;`,
+        'src/modules/b/index.ts': `export const b = 1;`,
       }),
     ).toEqual([]);
   });

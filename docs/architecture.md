@@ -17,7 +17,7 @@ Angular ──HTTPS (cookies httpOnly)──▶ NestJS ──▶ Postgres (un sc
 | `identity`, `audit` | Perfiles y roles; registro inmutable de cambios           |
 | `platform`          | Sesión, transacciones, outbox, idempotencia y tiempo real |
 
-Cada módulo: `domain ← application ← infrastructure / interface`. `reservations` usa `flights` solo por su `index.ts`.
+Cada módulo: `domain ← application ← infrastructure / interface`. `reservations` define el puerto `FlightGate` y `src/composition` lo conecta con `flights`.
 
 ## Reglas de negocio y cómo se cumplen
 

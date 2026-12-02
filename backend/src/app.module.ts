@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Env } from './platform/config/env.js';
+import { FlightGateModule } from './composition/flight-gate.module.js';
 import { AppConfigModule } from './platform/config/app-config.module.js';
 import { AuthModule } from './platform/auth/auth.module.js';
 import { AuditModule } from './modules/audit/index.js';
@@ -32,6 +33,7 @@ import { LoggingModule } from './platform/logging/logging.module.js';
     IdentityModule,
     AuditModule,
     FlightsModule,
+    FlightGateModule,
     ReservationsModule,
     RealtimeModule,
   ],

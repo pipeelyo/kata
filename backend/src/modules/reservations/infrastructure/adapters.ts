@@ -1,13 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { TransactionHost } from '../../../platform/database/transaction-host.js';
-import { FLIGHT_REPOSITORY, type FlightRepository, isSellable } from '../../flights/index.js';
-import type {
-  BookingRecord,
-  BookingRepository,
-  FlightGate,
-  PaymentGateway,
-} from '../application/ports.js';
+import type { BookingRecord, BookingRepository, PaymentGateway } from '../application/ports.js';
 
 @Injectable()
 export class PrismaBookingRepository implements BookingRepository {
@@ -15,17 +9,6 @@ export class PrismaBookingRepository implements BookingRepository {
 
   async insert(booking: BookingRecord): Promise<void> {
     await this.tx.client.booking.create({ data: booking });
-  }
-}
-
-/** Adaptador sobre la API pública del módulo flights (comparte la transacción en curso). */
-@Injectable()
-export class FlightsModuleGate implements FlightGate {
-  constructor(@Inject(FLIGHT_REPOSITORY) private readonly flights: FlightRepository) {}
-
-  async lockForSale(flightId: string) {
-    const f = await this.flights.lockForShare(flightId);
-    return f && { sellable: isSellable(f.status), price: f.price, currency: f.currency };
   }
 }
 
