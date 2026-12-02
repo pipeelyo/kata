@@ -25,12 +25,15 @@ export interface StoredResponse {
 }
 /** Reintentos seguros. Se usa DENTRO del UnitOfWork: la clave se guarda solo si el cambio se confirma. */
 export interface IdempotencyStore {
-  /** 'new' = nadie la usó; 'mismatch' = misma clave con otro pedido; o la respuesta ya guardada. */
+  /**
+   * 'new' = nadie la usó; 'in_progress' = otra solicitud la está usando ahora;
+   * 'mismatch' = misma clave con otro pedido; o la respuesta ya guardada.
+   */
   claim(
     scope: string,
     key: string,
     requestHash: string,
-  ): Promise<'new' | 'mismatch' | StoredResponse>;
+  ): Promise<'new' | 'in_progress' | 'mismatch' | StoredResponse>;
   save(scope: string, key: string, response: StoredResponse): Promise<void>;
 }
 export const IDEMPOTENCY_STORE = Symbol('IDEMPOTENCY_STORE');

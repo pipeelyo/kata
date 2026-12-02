@@ -84,10 +84,12 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     await ana.post(`/seats/${seats[1]}/hold`).expect(200);
     const key = randomUUID();
     const send = () => ana.post('/bookings').set('idempotency-key', key).send(body(seats[1]));
-    const [a, b, c] = await Promise.all([send(), send(), send()]);
-    expect([a.status, b.status, c.status]).toEqual([201, 201, 201]);
-    expect(b.body).toEqual(a.body);
-    expect(c.body).toEqual(a.body);
+    // Simultáneos: uno reserva; los demás ven "en curso" (409) o la respuesta guardada (201).
+    const results = await Promise.all([send(), send(), send()]);
+    expect(results.every((r) => r.status === 201 || r.status === 409)).toBe(true);
+    const done = results.filter((r) => r.status === 201);
+    expect(done.length).toBeGreaterThan(0);
+    for (const r of done) expect(r.body).toEqual(done[0]!.body);
     expect(await db.booking.count({ where: { seatId: seats[1] } })).toBe(1);
     await ana.post('/bookings').set('idempotency-key', key).send(body(seats[2])).expect(422);
     await ana.post('/bookings').send(body(seats[1])).expect(400);

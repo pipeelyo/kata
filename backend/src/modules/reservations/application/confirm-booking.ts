@@ -60,6 +60,9 @@ export class ConfirmBooking {
     // Todo en una transacción: si algo devuelve error, no queda ni la clave.
     return this.uow.run<BookingDto, DomainError>(async () => {
       const claim = await this.idempotency.claim(scope, cmd.idempotencyKey, cmd.requestHash);
+      if (claim === 'in_progress') {
+        return err(new ConflictError('La solicitud sigue en curso; reintenta en un momento'));
+      }
       if (claim === 'mismatch') {
         return err(
           new DomainError('IDEMPOTENCY_MISMATCH', 'La clave ya se usó para un pedido distinto'),

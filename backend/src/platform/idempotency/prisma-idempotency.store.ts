@@ -8,7 +8,11 @@ export class PrismaIdempotencyStore implements IdempotencyStore {
   constructor(@Inject(TransactionHost) private readonly tx: TransactionHost) {}
 
   async claim(scope: string, key: string, requestHash: string) {
-    // Un duplicado simultáneo espera aquí (índice único) hasta que la primera transacción termine.
+    // Candado hasta el fin de la transacción: un duplicado simultáneo no espera, responde "en curso".
+    // shortcut: mientras está en curso no se compara el pedido; uno distinto recibe 422 al reintentar.
+    const [lock] = await this.tx.client.$queryRaw<{ ok: boolean }[]>`
+      SELECT pg_try_advisory_xact_lock(hashtextextended(${`${scope}|${key}`}, 0)) AS ok`;
+    if (!lock?.ok) return 'in_progress' as const;
     const inserted = await this.tx.client.$executeRaw`
       INSERT INTO platform.idempotency_keys (scope, key, request_hash)
       VALUES (${scope}, ${key}, ${requestHash})
