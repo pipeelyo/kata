@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura de Reservas de Vuelos</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip" href="#resumen">Saltar al resumen</a>
+<header class="top">
+  <button class="btn" id="openIdx" type="button" aria-expanded="false" aria-controls="idx">Índice</button>
+  <div class="t">Reservas de vuelos en tiempo real<small>Documento de arquitectura</small></div>
+  <button class="btn" id="toggleSlides" type="button" aria-pressed="false">Modo diapositivas</button>
+  <button class="btn" id="toggleIdx" type="button" aria-pressed="false">Ocultar índice</button>
+</header>
+
+<div class="wrap">
+<nav id="idx" aria-label="Índice del documento">
+  <h2>Contenido</h2>
+  <ol>
+    <li><a href="#resumen"><b>1</b>Resumen</a></li>
+    <li><a href="#como-leer"><b>2</b>Cómo leer este documento</a></li>
+    <li><a href="#contexto"><b>3</b>Contexto y problema</a></li>
+    <li><a href="#escenarios"><b>4</b>Qué debe lograr</a></li>
+    <li><a href="#solucion"><b>5</b>La idea de la solución</a></li>
+    <li><a href="#patrones"><b>6</b>Patrones de diseño</a></li>
+    <li><a href="#tacticas"><b>7</b>Tácticas aplicadas</a></li>
+    <li><a href="#vistas"><b>8</b>Las vistas</a></li>
+    <li><a href="#trazabilidad"><b>9</b>Trazabilidad</a></li>
+    <li><a href="#decisiones"><b>10</b>Decisiones, supuestos y límites</a></li>
+    <li><a href="#validacion"><b>11</b>Cómo se validará</a></li>
+    <li><a href="#prompts"><b>12</b>Prompts de IA</a></li>
+    <li><a href="#glosario"><b>13</b>Glosario</a></li>
+    <li><a href="#resultados"><b>14</b>Resultados</a></li>
+  </ol>
+</nav>
+
+<main id="main">
+
+<!-- PORTADA -->
+<section class="sec cover-sec" id="portada" aria-label="Portada">
+  <div class="cover">
+    <div class="eyebrow">Prueba técnica · Full Stack Senior</div>
+    <h1>Sistema de reservas de vuelos en tiempo real</h1>
+    <p>Documento de arquitectura del prototipo: monolito modular con Angular, NestJS y Supabase.</p>
+    <div class="meta"><span>Preparado para Davivienda</span><span>Versión 0.1, borrador</span><span>2 de diciembre de 2026</span><span>Autor: por completar</span></div>
+  </div>
+</section>
+
+<!-- 1 RESUMEN -->
+<section class="sec" id="resumen">
+  <div class="eyebrow">1 · Resumen</div>
+  <h2>Un solo asiento, un solo titular, visible para todos al instante</h2>
+  <p>El prototipo permite buscar vuelos por origen, destino y fecha, ver el mapa de asientos, bloquear un asiento por un tiempo limitado y confirmar la reserva con datos de pago ficticios. Un dashboard muestra la ocupación del vuelo en vivo. Cuando alguien bloquea un asiento o cambia el estado de un vuelo, los demás usuarios conectados ven el cambio sin recargar la página.</p>
+  <p>La solución es un <abbr class="term" tabindex="0" title="Una sola aplicación desplegable, dividida por dentro en módulos con fronteras estrictas.">monolito modular</abbr>: front en Angular, API en NestJS con arquitectura hexagonal y datos en Supabase. Dos decisiones sostienen el caso de negocio. La primera es un bloqueo atómico con vencimiento en la base de datos, que impide la doble reserva. La segunda es un canal de eventos <abbr class="term" tabindex="0" title="Server-Sent Events: el servidor empuja eventos al navegador por una conexión HTTP abierta.">SSE</abbr> con refresco de respaldo cada 5 segundos.</p>
+  <div class="cards">
+    <div class="card"><h3>Consistencia</h3><p>Nunca dos titulares para el mismo asiento.</p><div class="chips"><a class="chip" href="#sc-c1">C-1</a><a class="chip" href="#sc-sec">C-2</a><a class="chip" href="#sc-sec">C-3</a><a class="chip" href="#sc-sec">C-4</a></div></div>
+    <div class="card"><h3>Tiempo real</h3><p>Asientos, vuelos y dashboard se actualizan sin dar F5, aun si el canal se cae.</p><div class="chips"><a class="chip" href="#sc-t1">T-1</a><a class="chip" href="#sc-t2">T-2</a><a class="chip" href="#sc-sec">T-3</a><a class="chip" href="#sc-sec">T-4</a></div></div>
+    <div class="card"><h3>Rendimiento</h3><p>Lecturas y escrituras dentro de los tiempos acordados.</p><div class="chips"><a class="chip" href="#sc-r1">R-1</a><a class="chip" href="#sc-sec">R-2</a></div></div>
+    <div class="card"><h3>Seguridad</h3><p>Sesión sin tokens en JavaScript y auditoría inmutable.</p><div class="chips"><a class="chip" href="#sc-sec">S-1</a><a class="chip" href="#sc-sec">S-2</a></div></div>
+    <div class="card"><h3>Disponibilidad</h3><p>Objetivo de 99,9 % y despliegues con rollback.</p><div class="chips"><a class="chip" href="#sc-sec">D-1</a></div></div>
+    <div class="card"><h3>Evolución</h3><p>Fronteras listas para extraer un módulo si hace falta.</p><div class="chips"><a class="chip" href="#sc-sec">M-1</a></div></div>
+  </div>
+</section>
+
+<!-- 2 COMO LEER -->
+<section class="sec" id="como-leer">
+  <div class="eyebrow">2 · Cómo leer este documento</div>
+  <h2>Tres rutas según el tiempo que tengas</h2>
+  <p>Los requisitos enlazan con las vistas y las vistas con los requisitos, así que puedes saltar entre secciones sin perderte.</p>
+  <ol>
+    <li><b>Ruta rápida (5 minutos):</b> <a href="#resumen">Resumen</a>, <a href="#solucion">La idea de la solución</a> y la vista de contenedores en <a href="#vistas">Las vistas</a>.</li>
+    <li><b>Ruta de concurrencia y tiempo real:</b> <a href="#escenarios">Qué debe lograr</a>, <a href="#tacticas">Tácticas aplicadas</a> y la vista de secuencia.</li>
+    <li><b>Ruta completa:</b> todas las secciones en orden, con la <a href="#trazabilidad">trazabilidad</a> al final para verificar que cada requisito tiene respuesta.</li>
+  </ol>
+  <p><a class="pill" href="#resumen">Ruta rápida</a><a class="pill" href="#escenarios">Concurrencia y tiempo real</a><a class="pill" href="#trazabilidad">Trazabilidad</a></p>
+  <div class="note info"><b>Consejos de navegación.</b> El botón «Modo diapositivas» muestra una sección por pantalla y se recorre con las flechas del teclado. Las palabras con subrayado punteado muestran su definición al pasar el cursor. Cada diagrama tiene controles para ampliar o reducir.</div>
+</section>
+
+<!-- 3 CONTEXTO -->
+<section class="sec" id="contexto">
+  <div class="eyebrow">3 · Contexto y problema</div>
+  <h2>Una aerolínea necesita que nadie reserve el mismo asiento dos veces</h2>
+  <p>La aerolínea quiere un sistema donde los usuarios busquen vuelos, vean mapas de asientos en tiempo real, reserven o bloqueen asientos temporalmente y confirmen el pasaje. El reto central es que, cuando un usuario selecciona o bloquea un asiento, el resto lo vea de inmediato, sin sobre-reservas y con una experiencia fluida e interactiva. La prueba evalúa decisiones de diseño, manejo de concurrencia y comunicación cliente-servidor. El enunciado deja la arquitectura libre, estima un día de trabajo y pide defender las decisiones en una sustentación de 30 minutos.</p>
+  <h3>Cifras clave</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Dato</th><th class="num">Valor</th><th>Origen</th></tr></thead>
+    <tbody>
+      <tr><td>Usuarios por día</td><td class="num">10.000</td><td>Acordado</td></tr>
+      <tr><td>Solicitudes por usuario</td><td class="num">~50</td><td>Acordado</td></tr>
+      <tr><td>Carga promedio</td><td class="num">~6 solicitudes/s</td><td>Calculado (500.000 al día)</td></tr>
+      <tr><td>Carga en el pico</td><td class="num">~60 solicitudes/s</td><td>Supuesto: pico = 10 × promedio</td></tr>
+      <tr><td>Transacciones</td><td class="num">100.000 al día</td><td>Supuesto: por día, no por segundo (por confirmar)</td></tr>
+      <tr><td>Latencia p95</td><td class="num">≤ 150 ms lecturas · ≤ 400 ms escrituras</td><td>Acordado</td></tr>
+      <tr><td>Disponibilidad</td><td class="num">99,9 %</td><td>Acordado</td></tr>
+      <tr><td>Refresco automático</td><td class="num">cada 5 s</td><td>Pedido del cliente</td></tr>
+      <tr><td>Duración del bloqueo temporal</td><td class="num">5 a 10 minutos</td><td>Enunciado (se propone 5)</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Requisitos funcionales</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Historia</th><th>Quiero</th><th>Regla de tiempo real</th></tr></thead>
+    <tbody>
+      <tr><td>HU1 · Búsqueda y filtro de vuelos</td><td>Buscar por origen, destino y fecha y ver los vuelos disponibles con sus tarifas y horarios</td><td>Si el estado de un vuelo cambia (cancelado, retrasado o agotado), la lista se actualiza sin recargar</td></tr>
+      <tr><td>HU2 · Selección y bloqueo temporal de asientos</td><td>Elegir un asiento en el mapa interactivo y reservarlo temporalmente mientras completo mis datos de pago</td><td>Al hacer clic en un asiento libre se emite un evento en tiempo real a los demás usuarios activos: bloqueado durante 5 a 10 minutos</td></tr>
+      <tr><td>HU3 · Confirmación y procesamiento de la reserva</td><td>Confirmar la compra con datos de pago ficticios y obtener el boleto con un código de reserva único</td><td>El asiento pasa a ocupado de forma permanente y un evento global lo deshabilita para todos los clientes</td></tr>
+      <tr><td>HU4 · Dashboard del vuelo</td><td>Ver, como administrador o espectador, las métricas de ocupación (disponibles, bloqueados y ocupados)</td><td>El dashboard reacciona al instante a cada bloqueo, liberación por expiración o reserva confirmada</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Entrega</h3>
+  <ul>
+    <li>Repositorio Git con <code>backend/</code>, <code>frontend/</code>, <code>shared/</code> (opcional), <code>docs/ia.md</code>, <code>docs/architecture.md</code> y un <code>README.md</code> con las instrucciones de ejecución local.</li>
+    <li>El enunciado admite Angular o React en el front. Aquí se usa Angular, por pedido del cliente, y todo vive en un monorepo.</li>
+    <li>La sustentación dura 30 minutos y se espera defender la arquitectura y las decisiones.</li>
+  </ul>
+  <div class="two">
+    <div><h3>Dentro del alcance</h3><ul><li>Búsqueda de vuelos con tarifas, horarios y estado en vivo</li><li>Mapa de asientos con actualización en vivo</li><li>Bloqueo con vencimiento y confirmación con pago ficticio</li><li>Boleto con código de reserva único</li><li>Dashboard de ocupación en vivo</li><li>Sesión de usuario y auditoría de cambios</li></ul></div>
+    <div><h3>Fuera del alcance</h3><ul><li>Cobro real y pasarela de pago (el pago usa datos ficticios)</li><li>Envío del boleto por correo</li><li>Varias aerolíneas, varias regiones y multi-tenant</li><li>Caché externa (Redis)</li></ul></div>
+  </div>
+  <h3>Interesados</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Interesado</th><th>Qué espera</th></tr></thead>
+    <tbody>
+      <tr><td>Pasajero</td><td>Ver asientos reales y no perder el que eligió</td></tr>
+      <tr><td>Administrador o espectador</td><td>Ver la ocupación del vuelo en vivo, sin recargar</td></tr>
+      <tr><td>Evaluador de la prueba</td><td>Decisiones claras, concurrencia bien resuelta y buena comunicación cliente-servidor</td></tr>
+      <tr><td>Desarrollador (equipo de una persona)</td><td>Un diseño que se pueda construir y operar solo, al menor costo</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 4 ESCENARIOS -->
+<section class="sec" id="escenarios">
+  <div class="eyebrow">4 · Qué debe lograr</div>
+  <h2>Cuatro escenarios mandan sobre el diseño</h2>
+  <p>Cada requisito de calidad se escribe como un escenario medible. Los cuatro primeros son prioritarios porque son el corazón del caso de negocio. Los demás van en una tabla al final de la sección.</p>
+
+  <article class="sc" id="sc-c1">
+    <header><span class="id">C-1</span><h3>Dos usuarios bloquean el mismo asiento a la vez</h3><span class="tag alta">Prioridad alta</span><span class="badge">0 dobles reservas</span></header>
+    <dl class="lab">
+      <dt>Fuente</dt><dd>Dos pasajeros conectados al mismo vuelo</dd>
+      <dt>Estímulo</dt><dd>Ambos piden bloquear el asiento 12C en el mismo instante</dd>
+      <dt>Artefacto</dt><dd>Módulo <code>reservations</code> (caso de uso HoldSeat) y Postgres</dd>
+      <dt>Entorno</dt><dd>Operación normal, una o varias instancias de la API</dd>
+      <dt>Respuesta</dt><dd>Exactamente uno recibe 200. El otro recibe 409 y su mapa se actualiza.</dd>
+      <dt>Medida</dt><dd>0 asientos con más de un titular vigente</dd>
+    </dl>
+    <details><summary>Más detalle</summary>
+      <p><b>Hipótesis.</b> Un <code>UPDATE</code> condicional en una sola sentencia da exclusión mutua sin mantener bloqueos largos.</p>
+      <p><b>No valida.</b> Comportamiento con réplicas de lectura o con varias regiones.</p>
+      <p><b>Cómo se valida.</b> Experimento <a href="#ex-x1">X-1</a>.</p>
+    </details>
+  </article>
+
+  <article class="sc" id="sc-t1">
+    <header><span class="id">T-1</span><h3>Los demás ven el cambio de inmediato</h3><span class="tag alta">Prioridad alta</span><span class="badge">≤ 1 s (meta propuesta)</span></header>
+    <dl class="lab">
+      <dt>Fuente</dt><dd>Pasajero A</dd>
+      <dt>Estímulo</dt><dd>Bloquea un asiento</dd>
+      <dt>Artefacto</dt><dd>Outbox, stream SSE, aviso entre instancias por LISTEN/NOTIFY y servicio de tiempo real en Angular</dd>
+      <dt>Entorno</dt><dd>Varios pasajeros viendo el mismo vuelo, conectados a instancias distintas de la API</dd>
+      <dt>Respuesta</dt><dd>El mapa del pasajero B marca el asiento como ocupado sin recargar</dd>
+      <dt>Medida</dt><dd>Tiempo desde el commit hasta el pintado en pantalla ≤ 1 s. El enunciado pide «inmediato»; el valor es una meta propuesta.</dd>
+    </dl>
+    <details><summary>Más detalle</summary>
+      <p><b>Hipótesis.</b> SSE con eventos pequeños (id de asiento y estado) cumple la meta con la carga prevista. El aviso entre instancias por LISTEN/NOTIFY no debe romperla; se mide en X-2.</p>
+      <p><b>No valida.</b> Más de tres instancias ni miles de conexiones abiertas a la vez.</p>
+      <p><b>Cómo se valida.</b> Experimento <a href="#ex-x2">X-2</a>.</p>
+    </details>
+  </article>
+
+  <article class="sc" id="sc-t2">
+    <header><span class="id">T-2</span><h3>Se cae el canal en vivo</h3><span class="tag alta">Prioridad alta</span><span class="badge">desfase ≤ 5 s</span></header>
+    <dl class="lab">
+      <dt>Fuente</dt><dd>La red o Cloud Run cierra la conexión</dd>
+      <dt>Estímulo</dt><dd>La conexión SSE se corta con la sesión activa</dd>
+      <dt>Artefacto</dt><dd>Servicio de tiempo real en Angular</dd>
+      <dt>Entorno</dt><dd>Pasajero mirando el mapa de un vuelo</dd>
+      <dt>Respuesta</dt><dd>Reintenta SSE con espera creciente y, mientras tanto, refresca el mapa cada 5 s. Al volver SSE, pide un mapa completo para reconciliar.</dd>
+      <dt>Medida</dt><dd>Desfase máximo de 5 s durante la caída, que es el refresco que pide el cliente</dd>
+    </dl>
+    <details><summary>Más detalle</summary>
+      <p><b>Hipótesis.</b> El refresco periódico basta como respaldo y no depende de que SSE funcione.</p>
+      <p><b>No valida.</b> Cortes largos de red del cliente: sin conexión no hay actualización posible.</p>
+      <p><b>Cómo se valida.</b> Experimento <a href="#ex-x2">X-2</a>.</p>
+    </details>
+  </article>
+
+  <article class="sc" id="sc-r1">
+    <header><span class="id">R-1</span><h3>Búsqueda de vuelos rápida</h3><span class="tag alta">Prioridad alta</span><span class="badge">p95 ≤ 150 ms</span></header>
+    <dl class="lab">
+      <dt>Fuente</dt><dd>Pasajero</dd>
+      <dt>Estímulo</dt><dd>Busca por origen, destino y fecha</dd>
+      <dt>Artefacto</dt><dd>Módulo <code>flights</code>, índices de Postgres y Prisma</dd>
+      <dt>Entorno</dt><dd>Pico de ~60 solicitudes por segundo (supuesto)</dd>
+      <dt>Respuesta</dt><dd>Lista de vuelos con tarifas y horarios</dd>
+      <dt>Medida</dt><dd>Latencia p95 ≤ 150 ms</dd>
+    </dl>
+    <details><summary>Más detalle</summary>
+      <p><b>Hipótesis.</b> Con API y base en la misma región, un índice por la consulta real y <code>select</code> explícito alcanzan sin caché.</p>
+      <p><b>No valida.</b> Volúmenes de catálogo mucho mayores que los de la prueba.</p>
+      <p><b>Cómo se valida.</b> Experimento <a href="#ex-x3">X-3</a>.</p>
+    </details>
+  </article>
+
+  <h3 id="sc-sec">Escenarios secundarios</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>ID</th><th>Escenario</th><th>Respuesta esperada</th><th>Medida</th></tr></thead>
+    <tbody>
+      <tr><td>C-2</td><td>Confirmar con el bloqueo vencido o ajeno</td><td>La API rechaza la confirmación y libera el asiento si venció</td><td>0 confirmaciones inválidas</td></tr>
+      <tr><td>C-3</td><td>Doble clic o reintento del mismo pedido</td><td>La segunda solicitud devuelve el mismo resultado, sin duplicar</td><td>1 reserva por clave de idempotencia</td></tr>
+      <tr><td>R-2</td><td>Bloquear o confirmar un asiento</td><td>Escritura completa dentro del tiempo acordado</td><td>p95 ≤ 400 ms</td></tr>
+      <tr><td>S-1</td><td>Robo de tokens por un script en el navegador</td><td>Los tokens viven en cookies httpOnly, fuera del alcance de JavaScript</td><td>0 tokens visibles en el JS del front</td></tr>
+      <tr><td>S-2</td><td>Reconstruir quién cambió qué y cuándo</td><td>Cada cambio deja un evento de auditoría que la app no puede editar ni borrar</td><td>100 % de cambios auditados</td></tr>
+      <tr><td>D-1</td><td>Despliegue defectuoso</td><td>El health check falla y el tráfico queda en la revisión anterior. Cualquier instancia puede atender o retomar un stream.</td><td>Disponibilidad objetivo 99,9 %</td></tr>
+      <tr><td>M-1</td><td>Extraer un módulo a servicio propio</td><td>Se separa sin reescribir el dominio</td><td>0 imports cruzados entre módulos (verificado en CI)</td></tr>
+      <tr><td>C-4</td><td>Confirmar la reserva con datos de pago ficticios</td><td>El asiento queda ocupado de forma permanente, se genera un código de reserva único y un evento global lo deshabilita para todos</td><td>1 código único por reserva; 0 asientos seleccionables tras confirmar</td></tr>
+      <tr><td>T-3</td><td>Cambia el estado de un vuelo (cancelado, retrasado o agotado)</td><td>La lista de resultados refleja el cambio sin recargar</td><td>≤ 1 s (meta propuesta)</td></tr>
+      <tr><td>T-4</td><td>El dashboard recibe un bloqueo, una expiración o una reserva confirmada</td><td>Las métricas de asientos disponibles, bloqueados y ocupados cambian al instante</td><td>≤ 1 s (meta propuesta)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 5 SOLUCION -->
+<section class="sec" id="solucion">
+  <div class="eyebrow">5 · La idea de la solución</div>
+  <h2>Cinco bloques resuelven los escenarios</h2>
+  <div class="blocks">
+    <div class="blk"><h3>Bloqueo atómico de asientos con vencimiento</h3>
+      <p>Un asiento se bloquea con una sola sentencia que solo tiene efecto si está libre o si su bloqueo anterior venció. Si afecta cero filas, otro usuario ganó y la API responde 409.</p>
+      <div class="chips"><a class="chip" href="#sc-c1">C-1</a><a class="chip" href="#sc-sec">C-2</a><a class="chip" href="#sc-sec">C-3</a><a class="chip" href="#sc-sec">C-4</a></div>
+      <details><summary>Más detalle</summary>
+        <ul><li>El bloqueo guarda quién lo tiene y hasta cuándo (propuesto: 5 minutos; el enunciado admite de 5 a 10).</li><li>Confirmar exige que el bloqueo sea del mismo usuario y siga vigente.</li><li>Al confirmar se genera un código de reserva único y el asiento queda ocupado de forma permanente.</li><li>Una restricción única por asiento activo en reservas es la segunda barrera.</li><li>Un job de <code>pg_cron</code> libera los bloqueos vencidos.</li></ul></details></div>
+    <div class="blk"><h3>Canal de eventos en vivo con respaldo por refresco</h3>
+      <p>Los cambios de estado (asientos, vuelos y ocupación) se publican por SSE a todos los clientes: el mapa, la lista de vuelos y el dashboard escuchan el mismo canal. Si el canal falla, Angular refresca cada 5 segundos y reconcilia cuando el canal vuelve.</p>
+      <div class="chips"><a class="chip" href="#sc-t1">T-1</a><a class="chip" href="#sc-t2">T-2</a><a class="chip" href="#sc-sec">T-3</a><a class="chip" href="#sc-sec">T-4</a></div>
+      <details><summary>Más detalle</summary>
+        <ul><li>SSE es de una sola vía: el servidor avisa y el cliente reserva por REST, lo que lo hace más simple que WebSocket.</li><li>Cloud Run exige un timeout alto y un latido periódico para mantener la conexión.</li><li>Cada instancia escucha los cambios con <code>LISTEN/NOTIFY</code> de Postgres, así un evento llega a los clientes de todas las instancias.</li><li>Si un aviso se pierde, el refresco de 5 s lo corrige.</li></ul></details></div>
+    <div class="blk"><h3>Monolito modular hexagonal</h3>
+      <p>NestJS con cuatro módulos (<code>flights</code>, <code>reservations</code>, <code>identity</code>, <code>audit</code>) y una capa de plataforma. El dominio no conoce Nest, Prisma ni HTTP, y los módulos solo hablan por interfaz o por eventos.</p>
+      <div class="chips"><a class="chip" href="#sc-sec">M-1</a><a class="chip" href="#sc-r1">R-1</a></div>
+      <details><summary>Más detalle</summary>
+        <ul><li>Asientos y reservas viven en el mismo módulo para que bloquear y confirmar sean una sola transacción.</li><li>Cada módulo es dueño de su esquema de Postgres, sin JOINs entre esquemas.</li><li>Una regla en CI falla si un módulo importa a otro.</li></ul></details></div>
+    <div class="blk"><h3>Identidad y sesión</h3>
+      <p>Supabase Auth autentica. Nest expone <code>/auth/*</code>, verifica el JWT contra el JWKS de Supabase y guarda la sesión en cookies httpOnly. Los tokens nunca llegan al JavaScript de Angular.</p>
+      <div class="chips"><a class="chip" href="#sc-sec">S-1</a><a class="chip" href="#sc-sec">S-2</a></div>
+      <details><summary>Más detalle</summary>
+        <ul><li>Un interceptor de Angular envía las cookies y el token CSRF.</li><li>La auditoría se escribe desde eventos de dominio, en la misma transacción del cambio.</li><li>JWE queda descartado hasta que un requisito lo exija.</li></ul></details></div>
+    <div class="blk"><h3>Plataforma, monorepo y despliegue</h3>
+      <p>Monorepo con pnpm y Turborepo, con la estructura que sugiere el enunciado (<code>backend/</code>, <code>frontend/</code>, <code>shared/</code> y <code>docs/</code>). Cloud Run en <code>us-east4</code> con una instancia mínima y hasta tres en producción (tope propuesto para controlar el costo), Supabase en <code>us-east</code> y GitHub Actions con rollback.</p>
+      <div class="chips"><a class="chip" href="#sc-r1">R-1</a><a class="chip" href="#sc-sec">R-2</a><a class="chip" href="#sc-sec">D-1</a></div>
+      <details><summary>Más detalle</summary>
+        <ul><li>Staging barato: Cloud Run que escala a cero y un segundo proyecto de Supabase.</li><li>Las migraciones corren en CI con <code>prisma migrate deploy</code>.</li><li>Prisma usa Supavisor en modo transaction con pocas conexiones por instancia.</li></ul></details></div>
+  </div>
+  <h3>Por qué un monolito modular</h3>
+  <ul>
+    <li><b>La consistencia manda.</b> Bloquear y confirmar un asiento es una sola transacción en una sola base. Partirlo en servicios obligaría a usar sagas y compensaciones justo donde se exige cero dobles reservas.</li>
+    <li><b>La carga es pequeña.</b> ~60 solicitudes por segundo de pico se atienden con pocas instancias de un mismo servicio.</li>
+    <li><b>El equipo es de una persona.</b> Un solo despliegue, un solo monitoreo y menos costo de red y operación.</li>
+    <li><b>La puerta sigue abierta.</b> Esquema por módulo, eventos con outbox y fronteras verificadas en CI permiten extraer un módulo después.</li>
+  </ul>
+  <p><b>Señales para revisar la decisión:</b> las conexiones SSE abiertas crecen mucho más que el tráfico REST (se separaría un servicio de tiempo real), un módulo necesita un equipo o un ciclo de despliegue propio, o el p95 de lecturas no se sostiene con ajustes de índices y consultas.</p>
+
+  <h3>Bloqueo del vuelo e idempotencia en la reserva</h3>
+  <p>Confirmar una reserva toca dos cosas: el asiento y el vuelo al que pertenece. Se protegen con dos candados distintos y con una clave de idempotencia para que un reintento nunca cree una segunda reserva.</p>
+  <div class="tblw"><table>
+    <thead><tr><th>Protección</th><th>Cómo funciona</th><th>Qué evita</th></tr></thead>
+    <tbody>
+      <tr><td>Candado del asiento</td><td>La actualización condicional del asiento (libre o bloqueo vencido) deja pasar a un solo usuario</td><td>Dos personas con el mismo asiento</td></tr>
+      <tr><td>Candado compartido del vuelo</td><td>Al confirmar, la transacción lee la fila del vuelo con <code>FOR SHARE</code>. Muchas reservas del mismo vuelo avanzan a la vez</td><td>Reservar en un vuelo que se cierra o se cancela justo en ese momento</td></tr>
+      <tr><td>Candado exclusivo del vuelo</td><td>Cambiar el estado del vuelo a cancelado o cerrado usa <code>FOR UPDATE</code>: espera a que terminen las confirmaciones en curso y bloquea las nuevas</td><td>Reservas sobre un vuelo que ya no vende</td></tr>
+      <tr><td>Clave de idempotencia</td><td>Tabla <code>idempotency_keys</code> con clave única por usuario y ruta, huella del pedido, estado y respuesta guardada</td><td>Doble clic, reintento por red lenta, reservas duplicadas</td></tr>
+      <tr><td>Respaldo en la base</td><td>Índice único en <code>bookings.idempotency_key</code> y una reserva activa por asiento</td><td>Un error de código no puede crear duplicados</td></tr>
+    </tbody>
+  </table></div>
+  <p class="cap">El candado compartido no serializa las reservas: solo hace esperar a quien cambia el estado del vuelo. Un candado exclusivo por vuelo para todas las reservas bajaría el rendimiento y no se usa.</p>
+  <h4>Qué responde la API según la clave</h4>
+  <div class="tblw"><table>
+    <thead><tr><th>Situación</th><th>Respuesta</th></tr></thead>
+    <tbody>
+      <tr><td>Clave nueva</td><td>Se registra como "en curso", se confirma y se guarda la respuesta: 201 con el boleto</td></tr>
+      <tr><td>Misma clave y mismo pedido, ya terminado</td><td>Se devuelve la misma respuesta guardada, sin reservar otra vez</td></tr>
+      <tr><td>Misma clave y mismo pedido, aún en curso</td><td>409 con indicación de reintentar en un momento</td></tr>
+      <tr><td>Misma clave con un pedido distinto</td><td>422: la clave ya se usó para otra cosa</td></tr>
+      <tr><td>Falta el encabezado <code>Idempotency-Key</code></td><td>400</td></tr>
+    </tbody>
+  </table></div>
+  <pre><code>-- una sola transacción al confirmar
+SELECT status FROM flights WHERE id = $flight FOR SHARE;      -- candado compartido
+-- si el vuelo no vende: 409
+UPDATE seats SET status='booked' WHERE id=$seat AND held_by=$user AND held_until &gt; now();
+-- 0 filas: 409
+INSERT INTO bookings (..., idempotency_key) VALUES (..., $key);  -- único
+UPDATE idempotency_keys SET status='done', response=$resp WHERE key=$key;</code></pre>
+  <p class="cap">Las claves se limpian a las 24 horas (job con <code>pg_cron</code>). Este supuesto se registra en la sección de decisiones.</p>
+</section>
+
+<!-- 6 PATRONES -->
+<section class="sec" id="patrones">
+  <div class="eyebrow">6 · Patrones de diseño</div>
+  <h2>Patrones que se aplican en el código y para qué sirve cada uno</h2>
+  <p>Cada patrón responde a un escenario concreto de la sección 4. Se usan pocos y bien ubicados, para que en la sustentación se pueda señalar el archivo donde vive cada uno.</p>
+  <h3>En el backend (NestJS)</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Patrón</th><th>Dónde vive</th><th>Qué resuelve</th><th>Escenarios</th></tr></thead>
+    <tbody>
+      <tr><td>Hexagonal (puertos y adaptadores)</td><td><code>application/ports</code> e <code>infrastructure</code> de cada módulo</td><td>El dominio no depende de Prisma, HTTP ni SSE</td><td>M-1</td></tr>
+      <tr><td>Repository</td><td><code>SeatRepository</code>, <code>BookingRepository</code>, <code>FlightRepository</code></td><td>Un solo lugar para el acceso a datos, fácil de probar con un doble</td><td>C-1</td></tr>
+      <tr><td>State</td><td>Entidad <code>Seat</code> en el dominio: libre, bloqueado, reservado</td><td>Solo se permiten las transiciones válidas</td><td>C-1, C-2</td></tr>
+      <tr><td>Command y Query (CQRS ligero)</td><td>Comandos <code>HoldSeat</code>, <code>ReleaseSeat</code>, <code>ConfirmBooking</code>; consultas <code>SearchFlights</code>, <code>GetSeatMap</code>, <code>GetOccupancy</code></td><td>Separa las escrituras (con reglas) de las lecturas (rápidas)</td><td>R-1, R-2</td></tr>
+      <tr><td>Unit of Work</td><td><code>UnitOfWork</code> sobre <code>prisma.$transaction</code></td><td>Cambio, evento y reserva en una sola transacción</td><td>C-4, T-1</td></tr>
+      <tr><td>Domain Event y Outbox</td><td><code>SeatHeld</code>, <code>SeatReleased</code>, <code>SeatBooked</code>, <code>FlightStatusChanged</code></td><td>El evento nace con el cambio y no se pierde</td><td>T-1, S-2</td></tr>
+      <tr><td>Observer (publicar y suscribirse)</td><td><code>EventBus</code>; <code>SseBroadcaster</code> se suscribe</td><td>El stream no conoce a quien produce el evento</td><td>T-1, T-3, T-4</td></tr>
+      <tr><td>Strategy</td><td><code>PaymentGateway</code> con <code>FakePaymentGateway</code></td><td>El pago ficticio se cambia por uno real sin tocar el caso de uso</td><td>C-4</td></tr>
+      <tr><td>Factory</td><td><code>BookingCodeFactory</code></td><td>Genera el código de reserva único</td><td>C-4</td></tr>
+      <tr><td>Result en lugar de excepciones</td><td><code>Result&lt;T, E&gt;</code> en los casos de uso</td><td>Los errores de negocio (asiento ocupado) pasan a 409 sin <code>try/catch</code> dispersos</td><td>C-1</td></tr>
+      <tr><td>Guard e Interceptor (cadena de Nest)</td><td><code>SessionGuard</code>, <code>IdempotencyInterceptor</code>, <code>ValidationPipe</code></td><td>Seguridad y reintentos seguros fuera de la lógica de negocio</td><td>C-3, S-1</td></tr>
+      <tr><td>DTO compartido</td><td>Carpeta <code>shared/</code></td><td>Front y back usan el mismo contrato de eventos y respuestas</td><td>T-1</td></tr>
+      <tr><td>Inyección de dependencias</td><td>Tokens de puerto en los módulos de Nest</td><td>Cambiar un adaptador por un doble en las pruebas</td><td>M-1</td></tr>
+    </tbody>
+  </table></div>
+  <h3>En el frontend (Angular)</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Patrón</th><th>Dónde vive</th><th>Qué resuelve</th><th>Escenarios</th></tr></thead>
+    <tbody>
+      <tr><td>Adapter</td><td><code>RealtimeService</code> envuelve <code>EventSource</code> en un <code>Observable</code></td><td>El resto de la app no conoce <code>EventSource</code></td><td>T-1, T-2</td></tr>
+      <tr><td>Observer (RxJS)</td><td><code>events$</code> con <code>retry</code> y espera creciente</td><td>Reconexión automática del canal</td><td>T-2</td></tr>
+      <tr><td>Strategy</td><td>Fuente de actualización: SSE o refresco cada 5 s</td><td>Cambia de fuente cuando el canal cae</td><td>T-2</td></tr>
+      <tr><td>Facade</td><td><code>SeatMapStore</code>, <code>FlightsStore</code></td><td>Los componentes piden datos a un solo punto (REST y eventos)</td><td>T-1, T-3, T-4</td></tr>
+      <tr><td>Reducer con signals</td><td><code>applyEvent(state, event)</code></td><td>Cada evento produce el nuevo estado del mapa o del dashboard de forma predecible</td><td>T-1, T-4</td></tr>
+      <tr><td>Contenedor y presentacional</td><td><code>SeatMapPage</code> y <code>SeatCell</code></td><td>Componentes simples y fáciles de probar</td><td>T-1</td></tr>
+      <tr><td>Interceptor HTTP</td><td><code>HttpInterceptorFn</code> de credenciales y CSRF</td><td>Las cookies viajan sin que cada llamada lo repita</td><td>S-1</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Cómo se ve en el código</h3>
+  <p class="cap">Fragmentos ilustrativos; los nombres finales pueden cambiar al implementar.</p>
+  <h4>Puerto y adaptador del bloqueo atómico (Hexagonal y Repository)</h4>
+  <pre><code>// application/ports/seat.repository.ts  (puerto)
+export interface SeatRepository {
+  tryHold(seatId: string, userId: string, until: Date): Promise&lt;boolean&gt;;
+}
+
+// infrastructure/prisma-seat.repository.ts  (adaptador)
+async tryHold(seatId: string, userId: string, until: Date) {
+  const now = new Date();
+  const { count } = await this.prisma.seat.updateMany({
+    where: {
+      id: seatId,
+      OR: [{ status: 'available' }, { status: 'held', heldUntil: { lt: now } }],
+    },
+    data: { status: 'held', heldBy: userId, heldUntil: until },
+  });
+  return count === 1; // una sola sentencia: gana exactamente un usuario
+}</code></pre>
+  <h4>Caso de uso con Result, Unit of Work y Outbox</h4>
+  <pre><code>// application/hold-seat.use-case.ts
+async execute({ seatId, userId }: HoldSeatCommand): Promise&lt;Result&lt;Hold, SeatAlreadyHeld&gt;&gt; {
+  const until = this.clock.now().plus(HOLD_TTL);
+  return this.uow.run(async () =&gt; {
+    const ok = await this.seats.tryHold(seatId, userId, until);
+    if (!ok) return Result.fail(new SeatAlreadyHeld(seatId)); // se traduce a 409
+    await this.outbox.add(new SeatHeld(seatId, until));        // misma transacción
+    return Result.ok({ seatId, until });
+  });
+}</code></pre>
+  <h4>Adapter de tiempo real con reconexión (Angular)</h4>
+  <pre><code>// core/realtime.service.ts
+readonly events$ = new Observable&lt;FlightEvent&gt;((sub) =&gt; {
+  const es = new EventSource(`/events/stream?flightId=${this.flightId}`, { withCredentials: true });
+  es.onmessage = (e) =&gt; sub.next(JSON.parse(e.data));
+  es.onerror = () =&gt; sub.error(new Error('sse'));
+  return () =&gt; es.close();
+}).pipe(
+  retry({ delay: (_err, n) =&gt; timer(Math.min(1000 * 2 ** n, 15000)) }), // espera creciente
+);
+// Mientras el canal no esté conectado, un temporizador refresca el mapa cada 5 s.</code></pre>
+  <div class="note info"><b>Lo que se deja fuera a propósito.</b> No se usan microservicios, event sourcing ni un repositorio genérico para todo: ninguno resuelve un problema de esta prueba y todos agregan código que habría que defender.</div>
+</section>
+
+<!-- 6 TACTICAS -->
+<section class="sec" id="tacticas">
+  <div class="eyebrow">7 · Tácticas aplicadas</div>
+  <h2>Veinte tácticas, cada una ligada a un escenario</h2>
+  <div class="tblw"><table>
+    <thead><tr><th>#</th><th>Táctica</th><th>Qué consigue</th><th>Escenarios</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>UPDATE</code> condicional atómico</td><td>Exclusión mutua en una sentencia</td><td>C-1</td></tr>
+      <tr><td>2</td><td>Bloqueo con vencimiento</td><td>Libera los asientos abandonados</td><td>C-1, C-2</td></tr>
+      <tr><td>3</td><td>Confirmar solo con bloqueo propio y vigente</td><td>Evita confirmar un asiento ajeno o vencido</td><td>C-2</td></tr>
+      <tr><td>4</td><td>Restricción única de reserva activa por asiento</td><td>Segunda barrera en la base de datos</td><td>C-1, C-2</td></tr>
+      <tr><td>5</td><td><abbr class="term" tabindex="0" title="Una clave enviada por el cliente que permite repetir un pedido sin duplicar su efecto.">Idempotency Key</abbr></td><td>Los reintentos devuelven el mismo resultado</td><td>C-3</td></tr>
+      <tr><td>6</td><td><abbr class="term" tabindex="0" title="El evento se guarda en la misma transacción que el cambio y un proceso lo publica después.">Outbox</abbr> transaccional</td><td>El evento nace junto con el cambio</td><td>T-1, S-2</td></tr>
+      <tr><td>7</td><td>Empuje por SSE</td><td>Actualización inmediata a todos</td><td>T-1</td></tr>
+      <tr><td>8</td><td>Reconexión con espera creciente</td><td>Recupera el canal sin saturar la API</td><td>T-2</td></tr>
+      <tr><td>9</td><td>Refresco de respaldo cada 5 s</td><td>Mantiene el mapa vivo sin SSE</td><td>T-2</td></tr>
+      <tr><td>10</td><td>Mapa completo al reconectar</td><td>Corrige eventos perdidos durante la caída</td><td>T-2</td></tr>
+      <tr><td>11</td><td>Índices por consulta, <code>select</code> explícito, paginación por cursor</td><td>Baja la latencia de lectura</td><td>R-1, R-2</td></tr>
+      <tr><td>12</td><td>API y base en la misma región, <code>min-instances=1</code> y hasta 3 instancias</td><td>Menos red y sin arranques en frío</td><td>R-1, R-2, D-1</td></tr>
+      <tr><td>13</td><td>Cookies httpOnly y verificación JWKS</td><td>Tokens fuera del alcance de JavaScript</td><td>S-1</td></tr>
+      <tr><td>14</td><td>Rol de BD sin <code>UPDATE</code>/<code>DELETE</code> en auditoría</td><td>Registro inmutable para la app</td><td>S-2</td></tr>
+      <tr><td>15</td><td>Rollback automático por health check</td><td>Un mal despliegue no llega a los usuarios</td><td>D-1</td></tr>
+      <tr><td>16</td><td>Fronteras de módulo, eventos y esquema por módulo</td><td>Permite extraer un módulo sin reescribir</td><td>M-1</td></tr>
+      <tr><td>17</td><td>Aviso entre instancias con <abbr class="term" tabindex="0" title="Mecanismo de Postgres para avisar a otras conexiones que ocurrió un cambio.">LISTEN/NOTIFY</abbr></td><td>Un evento llega a los clientes de todas las instancias, sin agregar infraestructura</td><td>T-1, D-1</td></tr>
+      <tr><td>18</td><td>Un canal de eventos por vuelo con tipos (<code>SeatHeld</code>, <code>SeatReleased</code>, <code>SeatBooked</code>, <code>FlightStatusChanged</code>)</td><td>El mapa, la lista y el dashboard comparten el mismo flujo</td><td>T-1, T-3, T-4</td></tr>
+      <tr><td>19</td><td>Métricas de ocupación calculadas en el servidor y ajustadas por evento</td><td>El dashboard muestra disponibles, bloqueados y ocupados sin recalcular en el cliente</td><td>T-4</td></tr>
+      <tr><td>20</td><td>Código de reserva único (restricción única en la base)</td><td>Un boleto identifica una sola reserva</td><td>C-4</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Alternativas descartadas</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Alternativa</th><th>Por qué no</th></tr></thead>
+    <tbody>
+      <tr><td>Solo refresco cada 5 s</td><td>Un asiento puede verse libre hasta 5 s después de bloqueado. Se conserva como respaldo.</td></tr>
+      <tr><td>WebSocket</td><td>Aporta comunicación en dos sentidos que este flujo no necesita y es más complejo de operar.</td></tr>
+      <tr><td>Supabase Realtime desde Angular</td><td>Rompe la regla de que todo pasa por Nest y expone el modelo de datos al navegador.</td></tr>
+      <tr><td>Bloqueo de fila mantenido durante la selección</td><td>Retiene conexiones de base de datos mientras el usuario decide.</td></tr>
+      <tr><td>Bloqueos en la memoria de la API</td><td>No sobreviven a reinicios ni funcionan con varias instancias.</td></tr>
+      <tr><td>Redis y caché</td><td>A ~60 solicitudes por segundo de pico no hacen falta y suman costo y operación.</td></tr>
+      <tr><td>Bus externo (Redis o Pub/Sub) para los eventos</td><td>Suma infraestructura y costo. LISTEN/NOTIFY usa la base que ya existe; Pub/Sub queda como reemplazo si la carga crece.</td></tr>
+      <tr><td>Servicio de tiempo real separado</td><td>Solo se justifica si las conexiones abiertas crecen mucho más que el tráfico REST.</td></tr>
+      <tr><td>Microservicios desde el inicio</td><td>Una persona no justifica ese costo. Las fronteras dejan la puerta abierta.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 7 VISTAS -->
+<section class="sec" id="vistas">
+  <div class="eyebrow">8 · Las vistas</div>
+  <h2>Siete vistas de la misma arquitectura</h2>
+  <p>Usa las flechas izquierda y derecha para cambiar de pestaña. Cada diagrama se puede ampliar.</p>
+  <div class="tabs" role="tablist" aria-label="Vistas de la arquitectura">
+    <button role="tab" id="tab-ctx" aria-controls="p-ctx" aria-selected="true">Contexto</button>
+    <button role="tab" id="tab-cont" aria-controls="p-cont" aria-selected="false" tabindex="-1">Contenedores</button>
+    <button role="tab" id="tab-comp" aria-controls="p-comp" aria-selected="false" tabindex="-1">Componentes</button>
+    <button role="tab" id="tab-seq" aria-controls="p-seq" aria-selected="false" tabindex="-1">Secuencias</button>
+    <button role="tab" id="tab-dep" aria-controls="p-dep" aria-selected="false" tabindex="-1">Despliegue</button>
+    <button role="tab" id="tab-dat" aria-controls="p-dat" aria-selected="false" tabindex="-1">Datos</button>
+    <button role="tab" id="tab-evt" aria-controls="p-evt" aria-selected="false" tabindex="-1">Eventos y API</button>
+    <button role="tab" id="tab-des" aria-controls="p-des" aria-selected="false" tabindex="-1">Desarrollo</button>
+  </div>
+
+  <div class="panel" id="p-ctx" role="tabpanel" aria-labelledby="tab-ctx">
+    <h3>Contexto: quién usa el sistema y con qué se conecta</h3>
+    <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="ctx"></div></figure>
+    <p>El pasajero habla con el sistema por HTTPS y recibe eventos en vivo. Supabase aporta identidad y datos. El pago se simula con datos ficticios y el boleto con su código único lo genera el propio sistema.</p>
+    <p><b>Requisitos relacionados:</b> <a href="#sc-c1">C-1</a>, <a href="#sc-t1">T-1</a>.</p>
+  </div>
+
+  <div class="panel" id="p-cont" role="tabpanel" aria-labelledby="tab-cont" hidden>
+    <h3>Contenedores: qué se despliega y cómo se comunica</h3>
+    <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="cont"></div></figure>
+    <p>Angular solo habla con la API de Nest. La API consulta Supabase Auth y llega a Postgres por Supavisor para las consultas. El stream SSE devuelve los eventos al navegador, y cada instancia escucha los cambios con LISTEN/NOTIFY por una conexión directa o de sesión, de modo que un evento llega a los clientes de todas las instancias.</p>
+    <div class="tblw"><table><thead><tr><th>Contenedor</th><th>Tecnología</th><th>Responsabilidad</th></tr></thead><tbody>
+      <tr><td>Angular SPA</td><td>Angular, RxJS, signals</td><td>Búsqueda, mapa de asientos, dashboard y servicio de tiempo real</td></tr>
+      <tr><td>API REST y stream</td><td>NestJS en Cloud Run (1 a 3 instancias)</td><td>Casos de uso, sesión, eventos en vivo y aviso entre instancias</td></tr>
+      <tr><td>Supabase</td><td>Auth, Storage, Postgres</td><td>Identidad y datos, con un esquema por módulo</td></tr>
+    </tbody></table></div>
+    <p><b>Requisitos relacionados:</b> <a href="#sc-t1">T-1</a>, <a href="#sc-sec">S-1</a>, <a href="#sc-r1">R-1</a>.</p>
+  </div>
+
+  <div class="panel" id="p-comp" role="tabpanel" aria-labelledby="tab-comp" hidden>
+    <h3>Componentes · qué piezas tiene cada lado</h3>
+    <div class="subnav" role="group" aria-label="Componentes"><button class="pillb on" aria-pressed="true" data-sub="c-back" type="button">Backend (NestJS)</button><button class="pillb" aria-pressed="false" data-sub="c-front" type="button">Frontend (Angular)</button></div>
+    <div class="subpanel" id="c-back">
+      <p class="lead">El backend en hexagonal: las dependencias apuntan hacia el dominio y los puertos se implementan afuera.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="comp"></div></figure>
+      <p>Los adaptadores de entrada traducen HTTP y SSE a casos de uso. El núcleo expone puertos (círculos) y los adaptadores de salida los implementan con Prisma, el outbox y el difusor de eventos. El aviso entre instancias viaja por <code>LISTEN / NOTIFY</code>. <b>Requisitos:</b> <a href="#sc-c1">C-1</a>, <a href="#sc-sec">M-1</a>.</p>
+    </div>
+    <div class="subpanel" id="c-front" hidden>
+      <p class="lead">El frontend separa páginas, estado y núcleo, y consume un solo canal de eventos.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="compf"></div></figure>
+      <p>Las páginas piden datos a las facades. Las facades guardan el estado en signals y aplican cada evento con un reducer. <code>RealtimeService</code> envuelve <code>EventSource</code> y, si el canal cae, refresca cada 5 segundos. <b>Requisitos:</b> <a href="#sc-t1">T-1</a>, <a href="#sc-t2">T-2</a>.</p>
+    </div>
+  </div>
+
+  <div class="panel" id="p-seq" role="tabpanel" aria-labelledby="tab-seq" hidden>
+    <h3>Secuencias · cómo ocurre cada historia</h3>
+    <p class="lead">Qué pasa paso a paso y quién hace qué. Hay un diagrama por historia de usuario: elige una con los botones.</p>
+    <div class="subnav" role="group" aria-label="Historias de usuario">
+      <button class="pillb on" aria-pressed="true" data-sub="s-hu1" type="button">HU1 · Búsqueda de vuelos</button>
+      <button class="pillb" aria-pressed="false" data-sub="s-hu2" type="button">HU2 · Bloqueo de asiento</button>
+      <button class="pillb" aria-pressed="false" data-sub="s-hu3" type="button">HU3 · Confirmación</button>
+      <button class="pillb" aria-pressed="false" data-sub="s-hu4" type="button">HU4 · Dashboard</button>
+    </div>
+
+    <div class="subpanel" id="s-hu1">
+      <p class="lead">Muestra cómo llega la lista de vuelos y cómo se actualiza sola cuando un vuelo cambia de estado.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q1"></div></figure>
+      <p>La lista llega por REST y el cliente abre el canal SSE. Cuando un vuelo cambia de estado (aquí lo simula una llamada de operación), el evento <code>FlightStatusChanged</code> actualiza la lista sin recargar. <b>Requisitos:</b> <a href="#sc-r1">R-1</a>, <a href="#sc-sec">T-3</a>.</p>
+    </div>
+    <div class="subpanel" id="s-hu2" hidden>
+      <p class="lead">Muestra qué pasa cuando dos usuarios intentan bloquear el mismo asiento al mismo tiempo.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q2"></div></figure>
+      <p>El usuario A gana el bloqueo y todos reciben el evento. Cuando B intenta el mismo asiento, la misma condición afecta cero filas, la API responde 409 y Angular recarga el mapa. El aviso llega a las demás instancias por LISTEN/NOTIFY. <b>Requisitos:</b> <a href="#sc-c1">C-1</a>, <a href="#sc-t1">T-1</a>.</p>
+    </div>
+    <div class="subpanel" id="s-hu3" hidden>
+      <p class="lead">Muestra cómo se confirma una reserva y qué ocurre si el bloqueo ya venció.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q3"></div></figure>
+      <p>Confirmar es una sola transacción: el asiento pasa de bloqueado a reservado y se crea la reserva con su código único. Si el bloqueo venció o es de otro usuario, la API responde 409. <code>SeatBooked</code> deshabilita el asiento para todos los clientes. <b>Requisitos:</b> <a href="#sc-sec">C-2</a>, <a href="#sc-sec">C-3</a>, <a href="#sc-sec">C-4</a>.</p>
+    </div>
+    <div class="subpanel" id="s-hu4" hidden>
+      <p class="lead">Muestra cómo el dashboard parte de los conteos del servidor y se mantiene al día con cada evento.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q4"></div></figure>
+      <p>El dashboard ajusta los contadores con cada bloqueo, reserva o expiración. Un job libera los bloqueos vencidos y avisa por el outbox. <b>Requisitos:</b> <a href="#sc-sec">T-4</a>.</p>
+    </div>
+  </div>
+
+  <div class="panel" id="p-dep" role="tabpanel" aria-labelledby="tab-dep" hidden>
+    <h3>Despliegue · dónde corre cada pieza</h3>
+    <div class="subnav" role="group" aria-label="Despliegue"><button class="pillb on" aria-pressed="true" data-sub="d-prod" type="button">Producción</button><button class="pillb" aria-pressed="false" data-sub="d-stg" type="button">Staging</button><button class="pillb" aria-pressed="false" data-sub="d-ci" type="button">Pipeline CI/CD</button></div>
+    <div class="subpanel" id="d-prod">
+      <p class="lead">Producción mantiene una instancia encendida para evitar arranques en frío.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="dep"></div></figure>
+      <p>El front se sirve desde Firebase Hosting y el backend corre en un contenedor de Cloud Run (mínimo 1, máximo 3 instancias, tope propuesto). Los secretos viven en Secret Manager. Prisma usa el pooler Supavisor; el canal <code>LISTEN</code> usa una conexión directa. Los íconos de tecnología son genéricos. <b>Requisitos:</b> <a href="#sc-sec">D-1</a>, <a href="#sc-r1">R-1</a>.</p>
+    </div>
+    <div class="subpanel" id="d-stg" hidden>
+      <p class="lead">Staging es una copia barata para probar antes de producción.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="deps"></div></figure>
+      <p>Escala a cero, admite hasta dos instancias para probar el aviso entre instancias y usa un proyecto gratuito de Supabase que se pausa por inactividad. Los datos son de prueba.</p>
+    </div>
+    <div class="subpanel" id="d-ci" hidden>
+      <p class="lead">Cada cambio pasa por el mismo camino hasta producción.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="depc"></div></figure>
+      <p>Un cambio corre lint, reglas de fronteras entre módulos y pruebas. Después construye la imagen, aplica las migraciones y despliega primero a staging y luego a producción. Si algo falla, se vuelve a la revisión anterior de Cloud Run.</p>
+    </div>
+  </div>
+
+  <div class="panel" id="p-dat" role="tabpanel" aria-labelledby="tab-dat" hidden>
+    <h3>Datos · un esquema por módulo</h3>
+    <p class="lead">Diagrama de clases de las tablas. Cada recuadro con borde punteado es un esquema.</p>
+    <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="dat"></div></figure>
+    <p>Los módulos se referencian por valor (por ejemplo, <code>flight_id</code> en los asientos) y no por llave foránea entre esquemas. Así cada esquema puede salir a su propia base de datos sin cambios en el dominio. La tabla <code>idempotency_keys</code> guarda la respuesta de cada reserva para repetirla ante un reintento.</p>
+    <p><b>Requisitos relacionados:</b> <a href="#sc-c1">C-1</a>, <a href="#sc-sec">S-2</a>, <a href="#sc-sec">M-1</a>.</p>
+  </div>
+
+  <div class="panel" id="p-evt" role="tabpanel" aria-labelledby="tab-evt" hidden>
+    <h3>Eventos y API · lo que pide cada historia</h3>
+    <div class="subnav" role="group" aria-label="Eventos y API"><button class="pillb on" aria-pressed="true" data-sub="e-ev" type="button">Eventos del stream</button><button class="pillb" aria-pressed="false" data-sub="e-api" type="button">API REST</button></div>
+    <div class="subpanel" id="e-ev">
+      <p class="lead">Un solo canal SSE por vuelo lleva cuatro tipos de evento. Los eventos no llevan datos del titular del bloqueo.</p>
+      <div class="tblw"><table>
+      <thead><tr><th>Evento</th><th>Cuándo se emite</th><th>Datos</th><th>Quién lo usa</th><th>HU</th></tr></thead>
+      <tbody>
+        <tr><td><code>SeatHeld</code></td><td>Se bloquea un asiento</td><td>flightId, seatId, heldUntil</td><td>Mapa, dashboard</td><td>HU2, HU4</td></tr>
+        <tr><td><code>SeatReleased</code></td><td>El bloqueo vence o se libera</td><td>flightId, seatId</td><td>Mapa, dashboard</td><td>HU2, HU4</td></tr>
+        <tr><td><code>SeatBooked</code></td><td>Se confirma una reserva</td><td>flightId, seatId</td><td>Mapa (deshabilita el asiento), dashboard</td><td>HU3, HU4</td></tr>
+        <tr><td><code>FlightStatusChanged</code></td><td>Un vuelo se cancela, se retrasa o se agota</td><td>flightId, status</td><td>Lista de vuelos, mapa</td><td>HU1</td></tr>
+      </tbody>
+    </table></div>
+    </div>
+    <div class="subpanel" id="e-api" hidden>
+      <p class="lead">Contrato propuesto de la API REST y del stream.</p>
+      <div class="tblw"><table>
+      <thead><tr><th>Ruta</th><th>HU</th><th>Qué hace</th><th>Respuestas</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /flights?origin&amp;destination&amp;date</code></td><td>HU1</td><td>Lista vuelos con tarifas, horarios y estado</td><td>200</td></tr>
+        <tr><td><code>GET /flights/:id/seats</code></td><td>HU2</td><td>Devuelve el mapa de asientos con su estado</td><td>200</td></tr>
+        <tr><td><code>POST /seats/:id/hold</code></td><td>HU2</td><td>Bloquea un asiento por 5 minutos</td><td>200; 409 si otro usuario lo tiene</td></tr>
+        <tr><td><code>DELETE /seats/:id/hold</code></td><td>HU2</td><td>Libera el bloqueo propio</td><td>204</td></tr>
+        <tr><td><code>POST /bookings</code> con <code>Idempotency-Key</code></td><td>HU3</td><td>Confirma con pago ficticio y devuelve el boleto con código único</td><td>201; 409 si el bloqueo venció o no es suyo</td></tr>
+        <tr><td><code>GET /flights/:id/occupancy</code></td><td>HU4</td><td>Cuenta asientos disponibles, bloqueados y ocupados</td><td>200</td></tr>
+        <tr><td><code>GET /events/stream?flightId</code></td><td>HU1 a HU4</td><td>Canal SSE con los cuatro eventos</td><td>200 (<code>text/event-stream</code>)</td></tr>
+      </tbody>
+    </table></div>
+    </div>
+    <p><b>Requisitos relacionados:</b> <a href="#sc-t1">T-1</a>, <a href="#sc-sec">T-3</a>, <a href="#sc-sec">T-4</a>, <a href="#sc-sec">C-4</a>.</p>
+  </div>
+
+  <div class="panel" id="p-des" role="tabpanel" aria-labelledby="tab-des" hidden>
+    <h3>Desarrollo · cómo se organiza el código</h3>
+    <div class="subnav" role="group" aria-label="Desarrollo"><button class="pillb on" aria-pressed="true" data-sub="v-pkg" type="button">Paquetes (UML)</button><button class="pillb" aria-pressed="false" data-sub="v-tree" type="button">Carpetas del repositorio</button></div>
+    <div class="subpanel" id="v-pkg">
+      <p class="lead">Quién puede depender de quién. Cada módulo del backend es un paquete con adaptadores, aplicación y dominio.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="pkg"></div></figure>
+      <p>La regla es una sola: los adaptadores dependen de la aplicación y la aplicación del dominio, nunca al revés. Los módulos no se importan entre sí: hablan por puertos y eventos, y una regla de lint lo hace cumplir en el pipeline. <code>shared</code> solo contiene contratos. <b>Requisitos:</b> <a href="#sc-sec">M-1</a>.</p>
+    </div>
+    <div class="subpanel" id="v-tree" hidden>
+      <p class="lead">Estructura del monorepo, según lo que pide el enunciado de la prueba.</p>
+<pre class="tree"><code>/
+├── backend/               # NestJS: modules/{flights, reservations, identity, audit, platform}
+│   └── modules/reservations/
+│       ├── domain/            # Seat, Booking, reglas
+│       ├── application/       # comandos, consultas, puertos
+│       └── infrastructure/    # http, persistence, payment
+├── frontend/              # Angular: features, state, core, ui
+├── shared/                # DTOs y tipos de eventos (contratos)
+├── docs/
+│   ├── architecture.md    # obligatorio: diseño y decisiones
+│   └── ia.md              # obligatorio: uso de IA
+└── README.md              # cómo correrlo y visión general</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 8 TRAZABILIDAD -->
+<section class="sec" id="trazabilidad">
+  <div class="eyebrow">9 · Trazabilidad</div>
+  <h2>Cada requisito tiene solución, componentes y una forma de comprobarlo</h2>
+  <h3>Por historia de usuario</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Historia</th><th>Escenarios</th><th>Bloques</th><th>Endpoints y eventos</th><th>Vistas</th><th>Validación</th></tr></thead>
+    <tbody>
+      <tr><td>HU1 · Búsqueda y filtro de vuelos</td><td><a href="#sc-r1">R-1</a>, <a href="#sc-sec">T-3</a></td><td>2, 3, 5</td><td><code>GET /flights</code>, <code>FlightStatusChanged</code></td><td>Contenedores, Datos, Eventos y API</td><td><a href="#ex-x2">X-2</a>, <a href="#ex-x3">X-3</a></td></tr>
+      <tr><td>HU2 · Selección y bloqueo temporal</td><td><a href="#sc-c1">C-1</a>, <a href="#sc-sec">C-2</a>, <a href="#sc-t1">T-1</a>, <a href="#sc-t2">T-2</a></td><td>1, 2</td><td><code>POST /seats/:id/hold</code>, <code>SeatHeld</code>, <code>SeatReleased</code></td><td>Secuencia, Componentes, Eventos y API</td><td><a href="#ex-x1">X-1</a>, <a href="#ex-x2">X-2</a></td></tr>
+      <tr><td>HU3 · Confirmación de la reserva</td><td><a href="#sc-sec">C-3</a>, <a href="#sc-sec">C-4</a></td><td>1</td><td><code>POST /bookings</code>, <code>SeatBooked</code></td><td>Componentes, Datos, Eventos y API</td><td><a href="#ex-x1">X-1</a></td></tr>
+      <tr><td>HU4 · Dashboard del vuelo</td><td><a href="#sc-sec">T-4</a></td><td>2</td><td><code>GET /flights/:id/occupancy</code>, los tres eventos de asiento</td><td>Contenedores, Eventos y API</td><td><a href="#ex-x2">X-2</a></td></tr>
+    </tbody>
+  </table></div>
+  <h3>Por requisito de calidad</h3>
+  <div class="tblw"><table>
+    <thead><tr><th>Requisito</th><th>Bloque</th><th>Tácticas</th><th>Componentes</th><th>Vistas</th><th>Validación</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#sc-c1">C-1</a></td><td>1</td><td>1, 2, 4</td><td><code>HoldSeat</code>, <code>reservations.seats</code></td><td>Secuencia, Componentes, Datos</td><td><a href="#ex-x1">X-1</a></td></tr>
+      <tr><td><a href="#sc-sec">C-2</a></td><td>1</td><td>2, 3, 4</td><td><code>ConfirmBooking</code>, job de expiración</td><td>Componentes, Datos</td><td><a href="#ex-x1">X-1</a></td></tr>
+      <tr><td><a href="#sc-t1">T-1</a></td><td>2</td><td>6, 7, 17</td><td>Outbox, stream SSE, LISTEN/NOTIFY, servicio de Angular</td><td>Contenedores, Secuencia</td><td><a href="#ex-x2">X-2</a></td></tr>
+      <tr><td><a href="#sc-t2">T-2</a></td><td>2</td><td>8, 9, 10</td><td>Servicio de tiempo real en Angular</td><td>Contenedores</td><td><a href="#ex-x2">X-2</a></td></tr>
+      <tr><td><a href="#sc-r1">R-1</a></td><td>3, 5</td><td>11, 12</td><td>Módulo <code>flights</code>, índices</td><td>Contenedores, Despliegue</td><td><a href="#ex-x3">X-3</a></td></tr>
+      <tr><td><a href="#sc-sec">S-2</a></td><td>4</td><td>6, 14</td><td><code>audit.events</code>, outbox</td><td>Datos</td><td>Prueba de permisos de BD (por definir)</td></tr>
+      <tr><td><a href="#sc-sec">D-1</a></td><td>5</td><td>12, 15, 17</td><td>Cloud Run (1 a 3 instancias), CI/CD con health check</td><td>Despliegue, Contenedores</td><td><a href="#ex-x2">X-2</a> (reinicio de una instancia)</td></tr>
+      <tr><td><a href="#sc-sec">C-4</a></td><td>1</td><td>3, 4, 20</td><td><code>ConfirmBooking</code>, <code>reservations.bookings</code></td><td>Componentes, Datos</td><td><a href="#ex-x1">X-1</a></td></tr>
+      <tr><td><a href="#sc-sec">T-3</a></td><td>2</td><td>7, 18</td><td>Módulo <code>flights</code>, evento <code>FlightStatusChanged</code>, lista en Angular</td><td>Contenedores</td><td><a href="#ex-x2">X-2</a></td></tr>
+      <tr><td><a href="#sc-sec">T-4</a></td><td>2</td><td>7, 18, 19</td><td>Consulta de ocupación, dashboard en Angular</td><td>Contenedores</td><td><a href="#ex-x2">X-2</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 9 DECISIONES -->
+<section class="sec" id="decisiones">
+  <div class="eyebrow">10 · Decisiones, supuestos y límites</div>
+  <h2>Lo que está decidido, lo que se supuso y lo que falta</h2>
+  <h3>Decisiones tomadas</h3>
+  <ul>
+    <li>Monolito modular hexagonal en un monorepo (pnpm y Turborepo) con la estructura de carpetas que sugiere el enunciado.</li>
+    <li>Angular en el front, por pedido del cliente (el enunciado admite Angular o React).</li>
+    <li>Todo pasa por Nest; el front nunca usa la API de datos de Supabase.</li>
+    <li>Auth con Supabase y cookies httpOnly; verificación por JWKS; sin JWE por ahora.</li>
+    <li>Prisma con Supavisor en modo transaction; migraciones desde CI.</li>
+    <li>SSE para el empuje y refresco cada 5 s como respaldo.</li>
+    <li>Sin caché por ahora. Se reabre si el p95 de lecturas supera 150 ms de forma sostenida o la CPU de la base pasa de 60 %.</li>
+    <li>Producción más staging barato. Cloud Run con <code>min-instances=1</code> y <code>max-instances=3</code> en producción (propuesto); staging con mínimo 0.</li>
+    <li>Los eventos entre instancias viajan por <code>LISTEN/NOTIFY</code> de Postgres sobre una conexión directa o de sesión; el refresco de 5 s corrige los avisos perdidos.</li>
+  </ul>
+  <h3>Supuestos</h3>
+  <ul>
+    <li>Las 100.000 transacciones son por día, no por segundo.</li>
+    <li>El pico es diez veces el promedio.</li>
+    <li>El bloqueo dura 5 minutos (el enunciado admite de 5 a 10), la propagación objetivo es de 1 segundo y el tope es de tres instancias; estos tres valores son propuestos.</li>
+    <li>El pago usa datos ficticios y el boleto se muestra en pantalla con su código único.</li>
+  </ul>
+  <h3>Fuera de alcance y sin medir</h3>
+  <ul>
+    <li>Capacidad por encima del pico supuesto y operación en varias regiones.</li>
+    <li>Más de tres instancias de la API o miles de conexiones SSE abiertas a la vez.</li>
+  </ul>
+  <h3>Pendientes</h3>
+  <ul>
+    <li>Decidir si el boleto, además de verse en pantalla, se puede descargar en PDF.</li>
+    <li>Escribir <code>docs/architecture.md</code> y <code>docs/ia.md</code>, obligatorios en la entrega; este documento sirve de base para el primero.</li>
+    <li>Confirmar el SLA del plan de Supabase, porque los planes bajos suelen no tenerlo.</li>
+    <li>Verificar que la conexión directa o de sesión de Supabase permita LISTEN/NOTIFY y cuántas conexiones de ese tipo admite el plan.</li>
+    <li>Completar el nombre del autor en la portada.</li>
+  </ul>
+</section>
+
+<!-- 10 VALIDACION -->
+<section class="sec" id="validacion">
+  <div class="eyebrow">11 · Cómo se validará</div>
+  <h2>Tres experimentos comprueban lo que el diseño promete</h2>
+  <div class="tblw"><table>
+    <thead><tr><th>Experimento</th><th>Escenarios</th><th>Métrica</th><th>Meta</th></tr></thead>
+    <tbody>
+      <tr><td>X-1 Concurrencia de bloqueo</td><td>C-1, C-2</td><td>Asientos con más de un titular</td><td>0</td></tr>
+      <tr><td>X-2 Propagación y respaldo</td><td>T-1, T-2</td><td>Tiempo hasta el pintado entre instancias; desfase en caída</td><td>≤ 1 s; ≤ 5 s</td></tr>
+      <tr><td>X-3 Latencia bajo carga</td><td>R-1, R-2</td><td>p95 de lecturas y escrituras</td><td>≤ 150 ms; ≤ 400 ms</td></tr>
+    </tbody>
+  </table></div>
+  <details id="ex-x1"><summary>X-1 · Concurrencia de bloqueo</summary>
+    <p><b>Hipótesis.</b> Con N clientes pidiendo el mismo asiento a la vez, exactamente uno recibe 200 y los demás 409.</p>
+    <p><b>Tácticas.</b> 1, 2, 3, 4.</p>
+    <p><b>Método.</b> Prueba de integración contra Postgres real, con N solicitudes en paralelo repetidas sobre varios asientos.</p>
+    <p><b>Componentes.</b> <code>HoldSeat</code>, <code>ConfirmBooking</code>, <code>reservations.seats</code>.</p>
+    <p><b>Métricas.</b> Asientos con más de un titular vigente (meta 0) y reparto de respuestas 200 y 409.</p>
+  </details>
+  <details id="ex-x2"><summary>X-2 · Propagación y respaldo</summary>
+    <p><b>Hipótesis.</b> Un bloqueo llega a otros navegadores en menos de 1 segundo, aunque estén conectados a instancias distintas, y si SSE se corta el mapa sigue al día con el refresco de 5 segundos.</p>
+    <p><b>Tácticas.</b> 6, 7, 8, 9, 10, 17.</p>
+    <p><b>Método.</b> Staging con dos instancias (<code>max-instances=2</code>) y un navegador conectado a cada una, verificado con el identificador de instancia en los logs. Se mide el tiempo entre el commit y el pintado, luego se corta la conexión SSE y se observa el refresco y la reconciliación al volver. Por último se reinicia una instancia y se comprueba que sus clientes reconectan. También se cambia el estado de un vuelo y se genera un bloqueo para comprobar que la lista y el dashboard reaccionan sin recargar.</p>
+    <p><b>Componentes.</b> Outbox, stream SSE, LISTEN/NOTIFY, servicio de tiempo real en Angular.</p>
+    <p><b>Métricas.</b> Milisegundos de propagación (p95) y desfase máximo durante la caída.</p>
+  </details>
+  <details id="ex-x3"><summary>X-3 · Latencia bajo carga</summary>
+    <p><b>Hipótesis.</b> Con ~60 solicitudes por segundo, sin caché, la búsqueda cumple p95 ≤ 150 ms y las escrituras p95 ≤ 400 ms.</p>
+    <p><b>Tácticas.</b> 11, 12.</p>
+    <p><b>Método.</b> Prueba de carga con k6 contra staging, con la misma región entre API y base de datos.</p>
+    <p><b>Componentes.</b> Módulo <code>flights</code>, <code>reservations</code>, Prisma, Supavisor.</p>
+    <p><b>Métricas.</b> Latencia p95 por tipo de operación y tasa de errores.</p>
+  </details>
+</section>
+
+<!-- 12 PROMPTS -->
+<section class="sec" id="prompts">
+  <div class="eyebrow">12 · Prompts de IA</div>
+  <h2>Prompts listos para usar y registro de uso de la IA</h2>
+  <p>Aquí quedan los prompts que alimentan el diseño y la construcción. Cada uno se puede copiar con un clic. El enunciado pide documentar el uso de IA en <code>docs/ia.md</code>: esta sección sirve de borrador.</p>
+  <div class="pcard">
+    <div class="phead"><div><h3>Prompt 1 · Diseño de la interfaz</h3><p class="cap">Para una IA de diseño (por ejemplo Claude Design). Genera tokens, componentes y las cinco pantallas.</p></div><button class="btn dark" data-copy="pr-design" type="button">Copiar</button></div>
+    <pre class="prompt" id="pr-design"><code>Actúa como diseñador UX/UI senior. Diseña la interfaz de una aplicación web de reservas de vuelos en tiempo real para Davivienda. Es un prototipo de una prueba técnica; el frontend se implementará en Angular.
+
+MARCA Y ESTILO
+- Fondo blanco. Rojo #d71920 como color principal (botones, estado activo, títulos de sección), naranja #f7931e como acento (eventos en vivo, bloqueos) y azul #1f6fb5 para información. Grises cálidos para texto y bordes.
+- No dibujes el logo ni el nombre de Davivienda. Usa solo el color.
+- Tipografías: Nunito para títulos y Source Sans 3 para texto. Esquinas redondeadas (10 a 14 px), mucho aire, sin sombras pesadas.
+- Idioma de la interfaz: español.
+
+PANTALLAS (versión de escritorio y de móvil, 360 a 1440 px)
+1. Inicio de sesión y registro: correo y contraseña, mensajes de error claros.
+2. Búsqueda de vuelos (HU1): origen, destino y fecha; lista de vuelos con horario, duración, tarifa y una etiqueta de estado (programado, retrasado, cancelado, agotado). Un indicador "En vivo" muestra que la lista se actualiza sola, sin recargar. Un vuelo cancelado o agotado no se puede elegir.
+3. Mapa de asientos (HU2): cabina con filas de 3 + 3 asientos. Estados: libre, bloqueado por otra persona, bloqueado por mí, reservado. Panel lateral con el resumen del asiento y un temporizador regresivo de 5:00 min. El botón "Continuar" se deshabilita cuando el bloqueo vence. Indicador de conexión con tres estados: En vivo, Reconectando y Actualizando cada 5 s.
+4. Confirmación (HU3): formulario de pago ficticio con aviso visible de que el pago es simulado; resultado con el código de reserva único y el resumen del boleto. Variante de error cuando el bloqueo venció o el asiento lo tomó otra persona (409), con una acción para elegir otro asiento.
+5. Dashboard de ocupación (HU4): contadores de disponibles, bloqueados y ocupados, una barra apilada por vuelo y la hora de la última actualización. Los números cambian con una animación breve cuando llega un evento.
+
+ESTADOS QUE DEBEN VERSE
+Carga (esqueletos), lista vacía, error de red, sin conexión, conflicto al bloquear un asiento (aviso temporal), bloqueo por vencer (menos de 30 s) y reserva exitosa.
+
+ACCESIBILIDAD
+- Contraste WCAG AA. Los estados de los asientos no dependen solo del color: usa también ícono o patrón y texto alternativo.
+- Foco visible y navegación por teclado en el mapa de asientos (flechas y Enter).
+- Los cambios en vivo se anuncian con aria-live de forma educada.
+- Objetivos táctiles de al menos 44 px.
+
+ENTREGA
+1. Tokens de diseño: colores, tipografía, espaciado, radios.
+2. Componentes con sus variantes y estados: botón, campo, tarjeta de vuelo, etiqueta de estado, asiento, temporizador, indicador de conexión, aviso temporal, contador.
+3. Las cinco pantallas en escritorio y móvil.
+4. Notas de interacción en tiempo real: qué cambia en pantalla con SeatHeld, SeatReleased, SeatBooked y FlightStatusChanged.
+5. Nombres de componentes sugeridos para Angular (por ejemplo SeatMapPage, SeatCell, FlightCard, OccupancyBar, ConnectionBadge).</code></pre>
+  </div>
+  <div class="pcard">
+    <div class="phead"><div><h3>Prompt 2 · Construir la base del repositorio</h3><p class="cap">Para un asistente de código (por ejemplo Claude Code). Parte de la estructura que pide el enunciado.</p></div><button class="btn dark" data-copy="pr-build" type="button">Copiar</button></div>
+    <pre class="prompt" id="pr-build"><code>Eres un ingeniero full stack senior. Construye la base de un prototipo de reservas de vuelos en tiempo real. Tienes un día: prioriza que funcione y que se pueda explicar.
+
+ESTRUCTURA DEL REPOSITORIO (monorepo)
+backend/ (NestJS, arquitectura hexagonal), frontend/ (Angular), shared/ (DTOs y tipos de eventos), docs/ (architecture.md e ia.md) y README.md.
+
+STACK
+NestJS con Prisma y Postgres (Supabase en producción; docker-compose con Postgres y datos de ejemplo para correrlo en local), Angular con signals y RxJS.
+
+REGLAS DE NEGOCIO
+1. Bloqueo temporal de asiento por 5 minutos con una sola sentencia condicional: UPDATE ... WHERE estado = libre OR (estado = bloqueado AND vencido). Si no afecta filas, responde 409.
+2. Confirmar la reserva solo con un bloqueo vigente y propio, en una sola transacción; código de reserva único y pago ficticio detrás de una interfaz PaymentGateway.
+3. Cabecera Idempotency-Key en POST /bookings: la misma clave y el mismo pedido devuelven la misma respuesta.
+4. Al confirmar, leer la fila del vuelo con FOR SHARE; cambiar el estado del vuelo usa FOR UPDATE.
+5. Liberación de bloqueos vencidos por un job.
+
+TIEMPO REAL
+Un canal SSE por vuelo (GET /events/stream?flightId) con SeatHeld, SeatReleased, SeatBooked y FlightStatusChanged. Los eventos salen de un outbox escrito en la misma transacción. En el cliente: reconexión con espera creciente y, si el canal cae, refresco cada 5 segundos.
+
+PATRONES
+Repository, Unit of Work, State (asiento), Strategy (pago), Factory (código), Result en lugar de excepciones, Observer (bus de eventos), Facade con signals en el frontend.
+
+ENTREGABLES
+- README con los comandos para correr todo en local.
+- docs/architecture.md con el diseño y las decisiones.
+- docs/ia.md con cómo se usó la IA, qué se aceptó y qué se corrigió.
+- Una prueba de concurrencia: 20 solicitudes simultáneas sobre el mismo asiento deben dar exactamente un 200 y 19 respuestas 409.
+
+Trabaja en pasos pequeños, explica cada decisión en una línea y no agregues piezas que el enunciado no pide.</code></pre>
+  </div>
+  <h3>Registro de uso de la IA</h3>
+  <p class="cap">Se completa mientras se trabaja y se traslada a <code>docs/ia.md</code>.</p>
+  <div class="tblw"><table>
+    <thead><tr><th>Herramienta</th><th>Para qué se usó</th><th>Qué se aceptó</th><th>Qué se corrigió</th></tr></thead>
+    <tbody>
+      <tr><td>Claude</td><td>Definir la arquitectura, los diagramas y este documento</td><td>Monolito modular, SSE con refresco cada 5 s, bloqueo atómico</td><td>Por completar</td></tr>
+      <tr><td>Herramienta de diseño</td><td>Diseño de pantallas (Prompt 1)</td><td>Por completar</td><td>Por completar</td></tr>
+      <tr><td>Asistente de código</td><td>Base del repositorio (Prompt 2)</td><td>Por completar</td><td>Por completar</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 11 GLOSARIO -->
+<section class="sec" id="glosario">
+  <div class="eyebrow">13 · Glosario</div>
+  <h2>Términos usados en este documento</h2>
+  <div class="tblw"><table>
+    <thead><tr><th>Término</th><th>Significado</th></tr></thead>
+    <tbody>
+      <tr><td>Doble reserva (double booking)</td><td>Dos usuarios con el mismo asiento confirmado o bloqueado a la vez.</td></tr>
+      <tr><td>Bloqueo temporal</td><td>Reserva provisional de un asiento que vence si no se confirma.</td></tr>
+      <tr><td>SSE</td><td>Server-Sent Events: el servidor empuja eventos al navegador por una conexión HTTP abierta.</td></tr>
+      <tr><td>LISTEN/NOTIFY</td><td>Mecanismo de Postgres para avisar a otras conexiones que ocurrió un cambio.</td></tr>
+      <tr><td>Arquitectura hexagonal</td><td>Estilo donde el dominio depende de interfaces (puertos) y los detalles técnicos son adaptadores.</td></tr>
+      <tr><td>Monolito modular</td><td>Una sola aplicación dividida internamente en módulos con fronteras estrictas.</td></tr>
+      <tr><td>Outbox</td><td>Patrón que guarda el evento junto al cambio, en la misma transacción, y lo publica después.</td></tr>
+      <tr><td>Idempotency Key</td><td>Clave que permite repetir un pedido sin duplicar su efecto.</td></tr>
+      <tr><td>JWKS</td><td>Conjunto de llaves públicas con el que se verifica la firma de un JWT.</td></tr>
+      <tr><td>Supavisor</td><td>Pooler de conexiones de Supabase para Postgres.</td></tr>
+      <tr><td>p95</td><td>Valor bajo el cual queda el 95 % de las mediciones de latencia.</td></tr>
+      <tr><td>Strangler Fig</td><td>Estrategia para extraer un módulo a un servicio sin reescribir todo.</td></tr>
+      <tr><td>Rollback</td><td>Volver a la revisión anterior cuando un despliegue falla.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 12 RESULTADOS -->
+<section class="sec" id="resultados">
+  <div class="eyebrow">14 · Resultados</div>
+  <h2>Pendiente de medición</h2>
+  <p>Este documento describe el diseño. Los resultados se registrarán aquí cuando se ejecuten los tres experimentos.</p>
+  <div class="tblw"><table>
+    <thead><tr><th>Experimento</th><th>Métrica</th><th>Meta</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td>X-1</td><td>Asientos con más de un titular</td><td>0</td><td>Sin medir</td></tr>
+      <tr><td>X-2</td><td>Propagación (p95), entre instancias distintas</td><td>≤ 1 s</td><td>Sin medir</td></tr>
+      <tr><td>X-2</td><td>Desfase máximo con SSE caído</td><td>≤ 5 s</td><td>Sin medir</td></tr>
+      <tr><td>X-3</td><td>p95 de lecturas</td><td>≤ 150 ms</td><td>Sin medir</td></tr>
+      <tr><td>X-3</td><td>p95 de escrituras</td><td>≤ 400 ms</td><td>Sin medir</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</main>
+</div>
+
+<div id="zoomov" hidden role="dialog" aria-modal="true" aria-label="Diagrama ampliado">
+  <div class="zin">
+    <div class="zbar"><b id="ztitle">Diagrama</b>
+      <button class="btn" data-zz="out" type="button">Reducir</button><button class="btn" data-zz="in" type="button">Ampliar</button><button class="btn" data-zz="fit" type="button">Ajustar</button><button class="btn" data-zz="100" type="button">100 %</button><button class="btn dark" id="zclose" type="button">Cerrar</button>
+    </div>
+    <div class="zbody" id="zbody"></div>
+  </div>
+</div>
+
+<aside id="notes" hidden aria-label="Notas del orador" aria-live="polite">
+  <b id="notes-meta"></b>
+  <p id="notes-text"></p>
+</aside>
+
+<div id="slidebar" role="toolbar" aria-label="Navegación de diapositivas">
+  <button class="btn" id="prev" type="button">Anterior</button>
+  <span id="slidecount" aria-live="polite">1 / 15</span>
+  <button class="btn" id="next" type="button">Siguiente</button>
+</div>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
