@@ -14,5 +14,6 @@ Cada ADR sigue el formato _Contexto / Decisión / Consecuencias / Se revisa cuan
 | 008 | [Fronteras de arquitectura verificadas en CI](./ADR-008-fronteras-ci.md)                                   |
 | 009 | [Patrones de código: puertos y adaptadores, CQRS ligero, Result, idempotencia](./ADR-009-patrones.md)      |
 | 010 | [Despliegue en Cloud Run y Firebase Hosting con Workload Identity Federation](./ADR-010-despliegue-gcp.md) |
-| 011 | [Tareas en segundo plano con pgmq + pg_cron; sin Redis ni caché](./ADR-011-jobs-sin-redis.md)              |
+| 011 | [Tareas en segundo plano con pg_cron; sin Redis ni caché](./ADR-011-jobs-sin-redis.md)                     |
 | 012 | [Observabilidad y seguridad como base obligatoria](./ADR-012-observabilidad-seguridad.md)                  |
+| 013 | [Tiempo real: SSE, LISTEN/NOTIFY y refresco de respaldo](./ADR-013-tiempo-real.md)                         |

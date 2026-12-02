@@ -1,36 +1,43 @@
 # Arquitectura
 
-Monolito modular hexagonal: una API NestJS, un front Angular y Postgres. Las reglas base están en [adr/](adr/README.md).
+Resumen del diseño y de las decisiones tal como quedaron implementadas. El análisis completo (escenarios, tácticas, vistas y trazabilidad) está en el [documento de arquitectura](https://pipeelyo.github.io/kata/). Las decisiones, una por una, en [adr/](adr/README.md); las especificaciones, en [../specs/](../specs/README.md).
+
+El documento publicado aún no recoge los cambios hechos al implementar (ver «Diferencias con el documento»).
+
+## Diseño
+
+Monolito modular hexagonal en un monorepo (pnpm y Turborepo): una API NestJS, un front Angular y Postgres.
 
 ```
 Angular ──HTTPS (cookies httpOnly)──▶ NestJS ──▶ Postgres (un schema por módulo)
    ▲                                    │  outbox → bus → pg_notify → LISTEN
    └──────────── SSE por vuelo ─────────┘
+                                        pg_cron: expira bloqueos y limpia claves
 ```
-
-## Módulos
 
 | Pieza               | Responsabilidad                                           |
 | ------------------- | --------------------------------------------------------- |
 | `flights`           | Búsqueda, estado del vuelo y sus candados                 |
-| `reservations`      | Asientos, bloqueo, confirmación, ocupación, expiración    |
+| `reservations`      | Asientos, bloqueo, confirmación y ocupación               |
 | `identity`, `audit` | Perfiles y roles; registro inmutable de cambios           |
 | `platform`          | Sesión, transacciones, outbox, idempotencia y tiempo real |
+| `shared/`           | DTOs y tipos de eventos que usan API y front              |
 
-Cada módulo: `domain ← application ← infrastructure / interface`. `reservations` define el puerto `FlightGate` y `src/composition` lo conecta con `flights`.
+Cada módulo: `domain ← application ← infrastructure / interface`. Los módulos no se importan entre sí: `reservations` define el puerto `FlightGate` y `src/composition` lo conecta con `flights`. `pnpm boundaries` lo verifica en CI.
 
 ## Reglas de negocio y cómo se cumplen
 
 - **Bloqueo (5 min):** un solo `UPDATE` condicional (libre o vencido). Cero filas = 409.
+- **Un bloqueo por pasajero:** al tomar otro asiento se libera el anterior en la misma transacción; un índice único parcial lo fuerza en la base.
 - **Confirmación:** una transacción: clave de idempotencia → vuelo `FOR SHARE` → asiento `HELD` propio y vigente → pago → reserva → eventos.
-- **Cambio de estado del vuelo:** `FOR UPDATE`, así espera a las confirmaciones en curso.
-- **Idempotencia:** clave por usuario en `platform.idempotency_keys`, insertada dentro de la transacción: un duplicado simultáneo espera y recibe la misma respuesta. Misma clave con otro pedido = 422. Los errores no se guardan: un reintento tras un 409 vuelve a evaluarse.
+- **Cambio de estado del vuelo:** `PATCH` solo de `ADMIN`, con `FOR UPDATE`: espera a las confirmaciones en curso.
+- **Idempotencia (`Idempotency-Key`):** sin clave, 400; mismo pedido terminado, la respuesta guardada; en curso, 409; pedido distinto, 422. Un job horario borra las de más de 24 h. Los errores no se guardan: un reintento tras un 409 se vuelve a evaluar.
 - **Doble venta:** segunda barrera con `UNIQUE(seat_id)` en reservas.
-- **Expiración:** job de la API cada 5 s; además, un bloqueo vencido ya cuenta como libre en lecturas y bloqueos.
+- **Expiración:** `pg_cron` cada 5 s libera los vencidos y escribe el evento y la auditoría en la misma sentencia. Además, un bloqueo vencido ya cuenta como libre.
 
 ## Tiempo real
 
-El evento se escribe en el outbox en la misma transacción del cambio; el publicador lo entrega al bus; el hub lo reparte por `pg_notify` a todas las instancias y cada una lo envía por SSE. Entrega "al menos una vez": los reducers del front son idempotentes. Si el canal cae, el cliente reintenta con espera creciente y refresca cada 5 s; al reconectar vuelve a pedir el estado completo.
+El evento se escribe en el outbox en la misma transacción del cambio; el publicador lo entrega al bus; el hub lo reparte por `pg_notify` a todas las instancias y cada una lo envía por SSE. La entrega es «al menos una vez», por eso los reducers del front son idempotentes. Si el canal cae, el cliente reintenta con espera creciente (hasta 15 s) y refresca cada 4 s; al volver pide el estado completo. Detalle y límites en [ADR-013](adr/ADR-013-tiempo-real.md).
 
 ## API
 
@@ -39,22 +46,35 @@ El evento se escribe en el outbox en la misma transacción del cambio; el public
 | `GET /flights?origin&destination&date`                  | Vuelos del día (UTC)                                                 |
 | `GET /flights/:id/seats` · `GET /flights/:id/occupancy` | Mapa y conteos                                                       |
 | `POST /seats/:id/hold` · `DELETE /seats/:id/hold`       | Bloquear (200/409) y liberar (204)                                   |
-| `POST /bookings` + `Idempotency-Key`                    | Confirmar (201/409/422)                                              |
+| `POST /bookings` + `Idempotency-Key`                    | Confirmar (201/400/409/422)                                          |
 | `PATCH /flights/:id/status`                             | Cambiar estado (ADMIN)                                               |
 | `GET /events/stream?flightId`                           | SSE: `SeatHeld`, `SeatReleased`, `SeatBooked`, `FlightStatusChanged` |
 | `/auth/*`                                               | Sesión con cookies httpOnly y CSRF                                   |
 
-Sin `flightId`, el stream entrega solo `FlightStatusChanged`: lo usa la lista de búsqueda, que muestra varios vuelos.
+Sin `flightId`, el stream entrega solo `FlightStatusChanged`: lo usa la lista de búsqueda. Contratos completos en [../specs/contracts/](../specs/contracts/rest.md).
 
 ## Patrones
 
-Repository, Unit of Work, State (`domain/seat.ts`), Strategy (`PaymentGateway`), Factory (`booking-code.ts`), Result, Observer (bus de eventos) y Facade con signals (`SeatMapStore`).
+Repository, Unit of Work, State (`domain/seat.ts`), Strategy (pago), Factory (código de reserva), Result, Observer (bus de eventos), Adapter (`RealtimeService`) y Facade con signals (`SeatMapStore`). Dónde vive cada uno: [../specs/plan.md](../specs/plan.md).
 
-## Decisiones y límites
+## Resultados medidos
 
-- Job en la API y no `pg_cron`: la liberación debe emitir eventos por el mismo outbox y funciona igual en local.
-- El dashboard vuelve a pedir el conteo ante cada evento en lugar de sumar y restar: no se desvía con eventos repetidos.
+En local, con dos instancias (2026-12-02): 0 asientos con más de un titular; p95 de 300 ms hasta la pantalla; desfase máximo de 3,98 s con el SSE cortado. Método y cifras en [../specs/results.md](../specs/results.md). La latencia bajo carga (X-3) no se midió.
+
+## Diferencias con el documento
+
+| Tema      | Documento                 | Implementación                            | Motivo                                   |
+| --------- | ------------------------- | ----------------------------------------- | ---------------------------------------- |
+| Respaldo  | refresco cada 5 s         | cada 4 s                                  | con 5 s exactos el desfase pasaba de 5 s |
+| Dashboard | ajusta conteos por evento | vuelve a pedir el conteo ante cada evento | no se desvía con eventos repetidos       |
+| Datos     | diagrama de datos         | se conservan las tablas del prototipo     | se corregirá el diagrama                 |
+
+## Límites conocidos
+
+- Si el canal SSE muere sin que el navegador reciba error, la pantalla sigue en «En vivo» y no activa el respaldo.
+- El dashboard es por vuelo; el diseño visual mostraba un agregado que ni el documento ni los contratos incluyen.
+- La búsqueda usa el día en UTC: un vuelo nocturno de Colombia aparece al día siguiente.
+- El pago es ficticio y se llama dentro de la transacción; con una pasarela real habría que sacarlo.
+- El outbox no tiene política de retención.
 - `AUTH_MODE=local` permite correr sin Supabase; la validación de entorno lo rechaza en producción.
-- El pago ficticio se llama dentro de la transacción; con una pasarela real habría que sacarlo.
-- Sin medir: latencia bajo carga y propagación entre dos instancias.
-- La clave de idempotencia aún no tiene limpieza a las 24 h, ni el outbox retención.
+- Sin comprobar: `LISTEN/NOTIFY` y `pg_cron` en segundos sobre Supabase, y el despliegue en Cloud Run.

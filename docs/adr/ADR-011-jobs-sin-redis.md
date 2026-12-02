@@ -1,14 +1,14 @@
-# ADR-011: Tareas en segundo plano con pgmq + pg_cron; sin Redis ni caché
+# ADR-011: Tareas en segundo plano con pg_cron; sin Redis ni caché
 
 **Estado:** aceptada
 
 ## Contexto
 
-No hay hoy trabajos en segundo plano ni problemas de rendimiento que justifiquen más infraestructura.
+Hay tres tareas programadas (expirar bloqueos, borrar claves de idempotencia y el historial de cron) y ningún problema de rendimiento medido que justifique más infraestructura.
 
 ## Decisión
 
-No se incluye Redis ni capa de caché. Cuando aparezcan tareas diferidas o programadas se usarán `pgmq` (colas) y `pg_cron` (programación) dentro de Supabase, incluida la retención del outbox. Hasta entonces, nada: no se añade infraestructura por adelantado.
+No se incluye Redis ni capa de caché. Las tareas programadas usan `pg_cron` en la base; `pgmq` (colas) solo se añadirá si aparecen tareas diferidas. La función que expira bloqueos escribe en `reservations`, `platform.outbox_events` y `audit.events`: es la única excepción a «un módulo, un schema» (ADR-005) y vive en la migración.
 
 ## Consecuencias
 

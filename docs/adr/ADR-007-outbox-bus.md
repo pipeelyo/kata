@@ -15,6 +15,7 @@ Los eventos de dominio se insertan en `platform.outbox_events` en la misma trans
 - No se pierden eventos; varias instancias pueden consumir en paralelo sin duplicar trabajo.
 - Latencia de hasta `OUTBOX_POLL_MS` en los manejadores asíncronos.
 - La tabla crece: falta una política de retención (pg_cron, ver ADR-011).
+- Los eventos llegan a las demás instancias por `LISTEN/NOTIFY` (ADR-013).
 - Cambiar el bus por una cola externa solo toca el adaptador.
 
 ## Se revisa cuando

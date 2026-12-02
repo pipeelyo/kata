@@ -8,7 +8,7 @@ Se quiere un núcleo testeable sin infraestructura y errores de negocio explíci
 
 ## Decisión
 
-Arquitectura hexagonal por módulo (puertos en aplicación, adaptadores en infraestructura). CQRS ligero: comandos (escriben, con Unit of Work) separados de consultas (puerto de lectura propio), sin buses ni event sourcing. Repository + Unit of Work para persistencia. Los errores de negocio se devuelven como `Result` (no excepciones); un `Err` hace rollback. Las escrituras críticas llevarán `Idempotency-Key` (tabla `platform.idempotency_keys` ya creada; el interceptor se añade con la primera escritura crítica). Identificadores UUIDv7.
+Arquitectura hexagonal por módulo (puertos en aplicación, adaptadores en infraestructura). CQRS ligero: comandos (escriben, con Unit of Work) separados de consultas (puerto de lectura propio), sin buses ni event sourcing. Repository + Unit of Work para persistencia. Los errores de negocio se devuelven como `Result` (no excepciones); un `Err` hace rollback. `POST /bookings` exige `Idempotency-Key` (tabla `platform.idempotency_keys`); se resuelve dentro del caso de uso y su transacción, no en un interceptor. Los eventos de dominio usan UUIDv7 (los que crea `pg_cron`, UUIDv4).
 
 ## Consecuencias
 
