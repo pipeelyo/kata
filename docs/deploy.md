@@ -2,6 +2,8 @@
 
 Flujo (`.github/workflows/deploy.yml`): CI verde en `main` → **staging** automático → **production** con aprobación manual.
 
+Un push a `main` que solo toca `presentacion/`, `docs/`, `specs/` o archivos `.md` no corre CI ni despliega; la presentación se publica con su propio flujo (`pages.yml`).
+
 Por entorno, en este orden: imagen → `prisma migrate deploy` → revisión nueva en Cloud Run **sin tráfico** → health-check (`/health`, `/ready`) → 100 % del tráfico → health-check final (rollback a la revisión anterior si falla) → redirección en Firebase Hosting.
 
 La imagen lleva el front: la web y la API (`/api`) comparten origen. La dirección de la app es la de Cloud Run (`API_URL`); `WEB_URL` es la dirección anterior de Firebase, que redirige a ella.

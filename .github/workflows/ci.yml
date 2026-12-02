@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+    # Solo documentos: sin CI y, por tanto, sin despliegue (deploy.yml se dispara al terminar CI).
+    paths-ignore: ['presentacion/**', 'docs/**', 'specs/**', '**/*.md']
 
 # Un push nuevo cancela la ejecución anterior de la misma rama/PR.
 concurrency:
