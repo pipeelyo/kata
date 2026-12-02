@@ -298,7 +298,7 @@
 
   /* ---- Despliegue ---- */
   function dDep(stg){
-    var s=U.open(1060,560,stg?'Despliegue de staging':'Despliegue de producción'),u=U;
+    var s=U.open(1060,560,stg?'Despliegue de staging (no activado)':'Despliegue de producción'),u=U;
     s+=u.node3(10,230,140,110,'«device»','Navegador');
     s+=u.chips(20,284,[['web','Navegador']],130);
     s+=u.node3(500,40,200,150,'«node»','Secret Manager');
@@ -331,7 +331,7 @@
     s+=u.chips(396,364,[['play','Actions'],['git','Git']],300);
     s+=u.ar([[340,210],[380,210]],'dispara',360,202);
     s+=u.node3(790,30,250,80,'«node»','Artifact Registry')+u.chips(800,78,[['box','imagen Docker']],230);
-    s+=u.node3(790,130,250,80,'«node»','Cloud Run')+'<text class="ds" x="802" y="196">staging primero, producción después</text>';
+    s+=u.node3(790,130,250,80,'«node»','Cloud Run')+'<text class="ds" x="802" y="196">producción (staging sin activar)</text>';
     s+=u.node3(790,330,250,80,'«node»','Supabase')+'<text class="ds" x="802" y="396">aplica las migraciones de Prisma</text>';
     s+=u.ar([[704,236],[750,236],[750,70],[790,70]],'imagen',748,60,{an:'end'});
     s+=u.ar([[704,282],[740,282],[740,170],[790,170]],'deploy',738,162,{an:'end'});
@@ -526,7 +526,7 @@
     ['vistas','#p-seq>h3,#s-hu3',40,'HU3: confirmación en una transacción.\nBloqueo vencido o ajeno: 409.'],
     ['vistas','#p-seq>h3,#s-hu4',25,'HU4: conteos del servidor, pedidos de nuevo ante cada evento.'],
     ['vistas','#p-dep>h3,#d-prod',40,'Cloud Run (web y API) y Supabase.\nSecretos en Secret Manager.'],
-    ['vistas','#p-dep>h3,#d-stg',15,'Staging barato que escala a cero.'],
+    ['vistas','#p-dep>h3,#d-stg',15,'Staging preparado en el pipeline, sin activar.'],
     ['vistas','#p-dep>h3,#d-ci',25,'Lint, fronteras, pruebas, imagen, migraciones y despliegue.\nSi falla, rollback.'],
     ['vistas','#p-dat',30,'Un esquema por módulo, sin llaves foráneas entre esquemas.'],
     ['vistas','#p-des>h3,#v-pkg',15,'Los adaptadores dependen de la aplicación y esta del dominio.'],

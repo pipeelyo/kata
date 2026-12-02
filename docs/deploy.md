@@ -1,6 +1,6 @@
 # Despliegue
 
-Flujo (`.github/workflows/deploy.yml`): CI verde en `main` → **staging** automático → **production** con aprobación manual.
+Flujo (`.github/workflows/deploy.yml`): CI verde en `main` → **staging** automático (hoy no activado) → **production** con aprobación manual.
 
 Un push a `main` que solo toca `presentacion/`, `docs/`, `specs/` o archivos `.md` no corre CI ni despliega; la presentación se publica con su propio flujo (`pages.yml`).
 

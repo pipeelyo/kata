@@ -248,10 +248,10 @@
       <details><summary>Más detalle</summary>
         <ul><li>Un interceptor de Angular envía las cookies y el token CSRF.</li><li>La auditoría se escribe desde eventos de dominio, en la misma transacción del cambio.</li><li>JWE queda descartado hasta que un requisito lo exija.</li></ul></details></div>
     <div class="blk"><h3>Plataforma, monorepo y despliegue</h3>
-      <p>Monorepo con pnpm y Turborepo, con la estructura que sugiere el enunciado (<code>backend/</code>, <code>frontend/</code>, <code>shared/</code> y <code>docs/</code>). Cloud Run en <code>us-east4</code> con una instancia mínima y hasta tres en producción (tope propuesto para controlar el costo), Supabase en <code>us-east</code> y GitHub Actions con rollback.</p>
+      <p>Monorepo con pnpm y Turborepo, con la estructura que sugiere el enunciado (<code>backend/</code>, <code>frontend/</code>, <code>shared/</code> y <code>docs/</code>). Cloud Run en <code>us-east1</code> con una instancia mínima y hasta tres en producción (tope propuesto para controlar el costo), Supabase en <code>us-east</code> y GitHub Actions con rollback.</p>
       <div class="chips"><a class="chip" href="#sc-r1">R-1</a><a class="chip" href="#sc-sec">R-2</a><a class="chip" href="#sc-sec">D-1</a></div>
       <details><summary>Más detalle</summary>
-        <ul><li>Staging barato: Cloud Run que escala a cero y un segundo proyecto de Supabase.</li><li>Las migraciones corren en CI con <code>prisma migrate deploy</code>.</li><li>Prisma usa Supavisor en modo transaction con pocas conexiones por instancia.</li></ul></details></div>
+        <ul><li>Staging barato (Cloud Run que escala a cero y un segundo proyecto de Supabase): preparado en el pipeline, no activado.</li><li>Las migraciones corren en CI con <code>prisma migrate deploy</code>.</li><li>Prisma usa Supavisor en modo transaction con pocas conexiones por instancia.</li></ul></details></div>
   </div>
   <h3>Por qué un monolito modular</h3>
   <ul>
@@ -514,14 +514,14 @@ export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
       <p>El backend corre en un contenedor de Cloud Run, que también sirve el front: web y API comparten origen y las cookies de sesión no son de terceros (mínimo 1, máximo 3 instancias, tope propuesto). La API queda bajo <code>/api</code>. Los secretos viven en Secret Manager. Prisma usa el pooler Supavisor; el canal <code>LISTEN</code> usa una conexión directa. Los íconos de tecnología son genéricos. <b>Requisitos:</b> <a href="#sc-sec">D-1</a>, <a href="#sc-r1">R-1</a>.</p>
     </div>
     <div class="subpanel" id="d-stg" hidden>
-      <p class="lead">Staging es una copia barata para probar antes de producción.</p>
+      <p class="lead">Staging es una copia barata para probar antes de producción. Está preparado en el pipeline, pero hoy no está activado.</p>
       <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="deps"></div></figure>
       <p>Escala a cero, admite hasta dos instancias para probar el aviso entre instancias y usa un proyecto gratuito de Supabase que se pausa por inactividad. Los datos son de prueba.</p>
     </div>
     <div class="subpanel" id="d-ci" hidden>
       <p class="lead">Cada cambio pasa por el mismo camino hasta producción.</p>
       <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="depc"></div></figure>
-      <p>Un cambio corre lint, reglas de fronteras entre módulos y pruebas. Después construye la imagen, aplica las migraciones y despliega primero a staging y luego a producción. Si algo falla, se vuelve a la revisión anterior de Cloud Run.</p>
+      <p>Un cambio corre lint, reglas de fronteras entre módulos y pruebas. Después construye la imagen, aplica las migraciones y despliega a producción con aprobación manual; si se activa staging, pasa antes por él. Si algo falla, se vuelve a la revisión anterior de Cloud Run.</p>
     </div>
   </div>
 
@@ -643,7 +643,7 @@ export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
     <li>Prisma con Supavisor en modo transaction; migraciones desde CI.</li>
     <li>SSE para el empuje y refresco cada 4 s como respaldo.</li>
     <li>Sin caché por ahora. Se reabre si el p95 de lecturas supera 150 ms de forma sostenida o la CPU de la base pasa de 60 %.</li>
-    <li>Producción más staging barato. Cloud Run con <code>min-instances=1</code> y <code>max-instances=3</code> en producción (propuesto); staging con mínimo 0.</li>
+    <li>Producción; staging barato preparado en el pipeline, no activado. Cloud Run con <code>min-instances=1</code> y <code>max-instances=3</code> en producción (propuesto); staging, cuando se active, con mínimo 0.</li>
     <li>Los eventos entre instancias viajan por <code>LISTEN/NOTIFY</code> de Postgres sobre una conexión directa o de sesión.</li>
     <li>Un solo asiento bloqueado por pasajero; la expiración la hace <code>pg_cron</code>.</li>
     <li>El boleto se ve solo en pantalla. El estado del vuelo lo cambia un administrador, también «agotado».</li>

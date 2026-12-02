@@ -74,12 +74,12 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 |                          | Local                                                           | Producción (documento)                 |
 | ------------------------ | --------------------------------------------------------------- | -------------------------------------- |
 | Base                     | `docker-compose` con Postgres 17 + `pg_cron` y datos de ejemplo | Supabase (`pg_cron` activado)          |
-| API                      | Node                                                            | Cloud Run `us-east4`, 1 a 3 instancias |
+| API                      | Node                                                            | Cloud Run `us-east1`, 1 a 3 instancias |
 | Front                    | `ng serve`                                                      | El mismo Cloud Run (mismo origen)      |
 | Sesión                   | `AUTH_MODE=local` (rechazado en producción)                     | Supabase Auth                          |
 | Eventos entre instancias | `LISTEN/NOTIFY`                                                 | `LISTEN/NOTIFY` por conexión de sesión |
 
-Staging: Cloud Run de 0 a 2 instancias y un proyecto gratuito de Supabase.
+Staging (preparado en el pipeline, no activado): Cloud Run de 0 a 2 instancias y un proyecto gratuito de Supabase.
 
 ## Por verificar
 
