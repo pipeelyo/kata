@@ -60,6 +60,17 @@ export class ReservationsController {
     unwrap(await this.release.execute({ seatId, userId: user.id }));
   }
 
+  /** Deja un asiento libre esperando pago, 5 minutos, sin asignarlo a un pasajero. */
+  @Roles('ADMIN')
+  @HttpCode(200)
+  @Post('seats/:id/admin-hold')
+  async forceHold(
+    @Param('id', ParseUUIDPipe) seatId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return unwrap(await this.hold.execute({ seatId, userId: user.id, forAdmin: true }));
+  }
+
   /** Libera el bloqueo de cualquier pasajero. Una reserva confirmada no se puede anular. */
   @Roles('ADMIN')
   @HttpCode(204)

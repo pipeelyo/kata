@@ -125,7 +125,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
     await admin.del(`/api/seats/${seat}/admin-hold`).expect(409);
     await admin.del(`/api/seats/${randomUUID()}/admin-hold`).expect(404);
 
+    // Retención de administración: sin pasajero, nadie más la toma ni la confirma.
+    await agent.post(`/api/seats/${seat}/admin-hold`).set('x-csrf-token', csrf).expect(403);
+    await admin.post(`/api/seats/${seat}/admin-hold`).expect(200);
+    expect(await mine()).toMatchObject({ status: 'HELD', heldBy: null });
+    await agent.post(`/api/seats/${seat}/hold`).set('x-csrf-token', csrf).expect(409);
+    await agent
+      .post('/api/bookings')
+      .set('x-csrf-token', csrf)
+      .set('idempotency-key', randomUUID())
+      .send({ seatId: seat, passengerName: 'Ana', paymentToken: 'tok_ok' })
+      .expect(409);
+    // Retener varias a la vez es posible: el límite de una es por pasajero.
+    await admin.post(`/api/seats/${t.seats[2]}/admin-hold`).expect(200);
+    await admin.del(`/api/seats/${t.seats[2]}/admin-hold`).expect(204);
+    await admin.del(`/api/seats/${seat}/admin-hold`).expect(204);
+
     await t.db.seat.update({ where: { id: seat }, data: { status: 'BOOKED' } });
+    await admin.post(`/api/seats/${seat}/admin-hold`).expect(409);
     await admin.del(`/api/seats/${seat}/admin-hold`).expect(409);
     expect((await mine()).status).toBe('BOOKED');
     await t.db.seat.update({ where: { id: seat }, data: { status: 'AVAILABLE' } });

@@ -17,11 +17,11 @@ export class PrismaSeatRepository implements SeatRepository {
     });
   }
 
-  async tryHold(seatId: string, userId: string, until: Date, now: Date): Promise<boolean> {
+  async tryHold(seatId: string, holder: string | null, until: Date, now: Date): Promise<boolean> {
     try {
       const count = await this.tx.client.$executeRaw`
         UPDATE reservations.seats
-        SET status = 'HELD', held_by = ${userId}::uuid, held_until = ${until}
+        SET status = 'HELD', held_by = ${holder}::uuid, held_until = ${until}
         WHERE id = ${seatId}::uuid
           AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until <= ${now}))`;
       return count === 1;

@@ -20,7 +20,8 @@ export class HoldSeat {
     private readonly clock: Clock,
   ) {}
 
-  execute(cmd: { seatId: string; userId: string }) {
+  /** `forAdmin`: el asiento queda esperando pago sin pasajero; el actor es el administrador. */
+  execute(cmd: { seatId: string; userId: string; forAdmin?: boolean }) {
     return this.uow.run(async () => {
       const seat = await this.seats.findById(cmd.seatId);
       if (!seat) return err(new NotFoundError('Asiento no encontrado'));
@@ -30,8 +31,9 @@ export class HoldSeat {
       const now = this.clock.now();
       const until = new Date(now.getTime() + HOLD_TTL_MS);
       // Si el nuevo no se consigue, el error revierte la transacción y conserva el anterior.
-      const released = await this.seats.releaseOthers(cmd.userId, seat.id);
-      if (!(await this.seats.tryHold(seat.id, cmd.userId, until, now))) {
+      const released = cmd.forAdmin ? [] : await this.seats.releaseOthers(cmd.userId, seat.id);
+      const holder = cmd.forAdmin ? null : cmd.userId;
+      if (!(await this.seats.tryHold(seat.id, holder, until, now))) {
         return err(new ConflictError('El asiento ya está bloqueado o reservado'));
       }
       await this.events.publish([

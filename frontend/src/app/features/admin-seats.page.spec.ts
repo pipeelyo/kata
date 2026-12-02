@@ -46,6 +46,25 @@ describe('sillas del vuelo (administración)', () => {
     await load([seat('1B')]);
     expect(text(fixture)).toContain('El asiento no está bloqueado');
 
+    const press = (label: string) =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>(`[aria-label^="Asiento ${label},"]`)!
+        .click();
+    // En el mapa: una libre queda esperando pago, y al pulsarla otra vez se libera.
+    press('1B');
+    const hold = http.expectOne('/api/seats/s1B/admin-hold');
+    expect(hold.request.method).toBe('POST');
+    hold.flush({});
+    await load([seat('1B', { status: 'HELD', heldUntil }), seat('1C', { status: 'BOOKED' })]);
+    expect(text(fixture)).toContain('Asiento 1B esperando pago.');
+    press('1C');
+    http.expectNone('/api/seats/s1C/admin-hold');
+    press('1B');
+    const free = http.expectOne('/api/seats/s1B/admin-hold');
+    expect(free.request.method).toBe('DELETE');
+    free.flush(null);
+    await load([seat('1B')]);
+
     channel.handlers.resync();
     await settle();
     http.expectOne(SEATS).flush({ message: 'Sin mapa' }, { status: 500, statusText: 'x' });

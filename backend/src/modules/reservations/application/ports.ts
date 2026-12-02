@@ -10,7 +10,8 @@ export interface SeatRepository {
   findById(id: string): Promise<SeatRecord | null>;
   listByFlight(flightId: string): Promise<SeatRecord[]>;
   /** Una sola sentencia condicional: true solo para quien gana. */
-  tryHold(seatId: string, userId: string, until: Date, now: Date): Promise<boolean>;
+  /** `holder` null: retención de administración, sin pasajero (nadie puede confirmarla). */
+  tryHold(seatId: string, holder: string | null, until: Date, now: Date): Promise<boolean>;
   /** `holder` null: el bloqueo de quien sea (solo administración). */
   release(seatId: string, holder: string | null): Promise<boolean>;
   /** Libera los demás bloqueos del pasajero (solo puede tener uno). */
