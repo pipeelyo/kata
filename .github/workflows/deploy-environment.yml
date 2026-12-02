@@ -1,0 +1,154 @@
+name: Deploy (entorno)
+
+# Reutilizable: lo invoca deploy.yml una vez por entorno. La configuración sale de las
+# variables/secretos del Environment de GitHub (ver docs/deploy.md).
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  api:
+    name: API (Cloud Run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    env:
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.AR_REPOSITORY }}/api:${{ inputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Construir y publicar la imagen
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -f apps/api/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      # 1) Migraciones ANTES de desplegar. Si fallan, no se toca Cloud Run.
+      #    Deben ser compatibles hacia atrás (expand/contract): el rollback cambia la revisión,
+      #    no deshace la base de datos.
+      - name: Habilitar pnpm
+        run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @repo/api...
+      - name: prisma migrate deploy
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: pnpm --filter @repo/api prisma:migrate
+
+      # 2) Desplegar la revisión nueva SIN tráfico y con una URL propia (tag `candidate`).
+      - name: Revisión que sirve hoy (para rollback)
+        id: prev
+        run: |
+          PREV=$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json 2>/dev/null \
+            | jq -r '[.status.traffic[] | select(.percent == 100)][0].revisionName // empty' || true)
+          echo "revision=$PREV" >> "$GITHUB_OUTPUT"
+
+      - name: Desplegar sin tráfico
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --region "$REGION" \
+            --image "$IMAGE" \
+            --port 8080 \
+            --min-instances "${{ vars.MIN_INSTANCES }}" \
+            --max-instances "${{ vars.MAX_INSTANCES || '5' }}" \
+            --allow-unauthenticated \
+            --no-traffic --tag candidate \
+            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ vars.CORS_ORIGINS }}@SUPABASE_URL=${{ vars.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=${{ vars.COOKIE_SAMESITE || 'lax' }}" \
+            --set-secrets "DATABASE_URL=${{ vars.SECRET_DATABASE_URL }}:latest,SUPABASE_PUBLISHABLE_KEY=${{ vars.SECRET_SUPABASE_PUBLISHABLE_KEY }}:latest,CSRF_SECRET=${{ vars.SECRET_CSRF_SECRET }}:latest"
+
+      # 3) Health-check de la revisión nueva antes de darle tráfico real.
+      - name: Health-check de la candidata
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format=json \
+            | jq -r '.status.traffic[] | select(.tag == "candidate") | .url')
+          test -n "$URL"
+          for path in health ready; do
+            ok=0
+            for i in $(seq 1 15); do
+              if curl -fsS "$URL/$path" >/dev/null; then ok=1; break; fi
+              sleep 4
+            done
+            [ "$ok" = 1 ] || { echo "::error::/$path no respondió OK en la candidata"; exit 1; }
+          done
+
+      # 4) Promover. Si la candidata falló arriba, el tráfico nunca salió de la revisión anterior.
+      - name: Mover el 100% del tráfico
+        run: gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest
+
+      - name: Health-check en producción (rollback si falla)
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
+          for i in $(seq 1 10); do
+            curl -fsS "$URL/health" >/dev/null && exit 0
+            sleep 3
+          done
+          PREV='${{ steps.prev.outputs.revision }}'
+          if [ -n "$PREV" ]; then
+            gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-revisions "$PREV=100"
+            echo "::error::Health-check falló: tráfico devuelto a $PREV"
+          else
+            echo "::error::Health-check falló y no hay revisión anterior a la que volver"
+          fi
+          exit 1
+
+  web:
+    name: Front (Firebase Hosting)
+    needs: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Habilitar pnpm
+        run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @repo/web...
+      - name: Build (la URL de la API se incrusta en el bundle)
+        env:
+          VITE_API_URL: ${{ vars.API_URL }}
+        run: pnpm --filter @repo/web... build
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - name: Publicar en Firebase Hosting
+        working-directory: apps/web
+        run: npx --yes firebase-tools@15.37.0 deploy --only hosting --project "${{ vars.FIREBASE_PROJECT }}" --non-interactive
+
+      - name: Humo del front
+        run: |
+          for i in $(seq 1 10); do
+            curl -fsS "${{ vars.WEB_URL }}" >/dev/null && exit 0
+            sleep 3
+          done
+          echo "::error::El front no responde en ${{ vars.WEB_URL }}"
+          exit 1

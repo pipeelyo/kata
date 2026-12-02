@@ -1,0 +1,35 @@
+name: Deploy
+
+# Despliega solo código que pasó CI en main: staging automático, producción con aprobación
+# (protección del entorno `production` en GitHub: revisores requeridos).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # nunca cortar un despliegue a medias
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation: sin claves de servicio en GitHub
+
+jobs:
+  staging:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: staging
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    secrets: inherit
+
+  production:
+    needs: staging
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: production
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    secrets: inherit

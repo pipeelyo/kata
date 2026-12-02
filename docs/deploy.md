@@ -1,0 +1,44 @@
+# Despliegue
+
+Flujo (`.github/workflows/deploy.yml`): CI verde en `main` → **staging** automático → **production** con aprobación manual.
+
+Por entorno, en este orden: imagen → `prisma migrate deploy` → revisión nueva en Cloud Run **sin tráfico** → health-check (`/health`, `/ready`) → 100 % del tráfico → health-check final (rollback a la revisión anterior si falla) → front en Firebase Hosting.
+
+Si la candidata falla, el tráfico nunca salió de la revisión vigente. **Las migraciones deben ser compatibles hacia atrás** (expand/contract): el rollback cambia de revisión, no deshace la base de datos.
+
+## Configuración única (por proyecto GCP)
+
+```bash
+PROJECT=<id-del-proyecto>; REPO=pipeelyo/kata; POOL=github
+gcloud iam workload-identity-pools create $POOL --project $PROJECT --location global
+gcloud iam workload-identity-pools providers create-oidc $POOL --project $PROJECT --location global \
+  --workload-identity-pool $POOL --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping 'google.subject=assertion.sub,attribute.repository=assertion.repository' \
+  --attribute-condition "assertion.repository == '$REPO'"
+gcloud iam service-accounts create deployer --project $PROJECT
+gcloud iam service-accounts add-iam-policy-binding deployer@$PROJECT.iam.gserviceaccount.com \
+  --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$(gcloud projects describe $PROJECT --format='value(projectNumber)')/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO"
+```
+
+Roles del service account `deployer`: `run.admin`, `artifactregistry.writer`, `iam.serviceAccountUser` (sobre la cuenta de ejecución de Cloud Run) y `firebasehosting.admin`. La cuenta de ejecución de Cloud Run necesita `secretmanager.secretAccessor`.
+
+Crea también: repositorio de Artifact Registry (Docker), los tres secretos en Secret Manager (`DATABASE_URL` de `app_rw` por el pooler 6543, `SUPABASE_PUBLISHABLE_KEY`, `CSRF_SECRET` ≥ 32 caracteres) y el sitio de Firebase Hosting.
+
+## GitHub Environments (`staging` y `production`)
+
+`production`: activa **Required reviewers**. Sin claves JSON: la autenticación es por Workload Identity Federation.
+
+| Tipo     | Nombre                                                                         | Ejemplo / nota                                                                |
+| -------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| variable | `GCP_PROJECT_ID`, `GCP_REGION`                                                 | `us-east1`                                                                    |
+| variable | `WIF_PROVIDER`                                                                 | `projects/<n>/locations/global/workloadIdentityPools/github/providers/github` |
+| variable | `WIF_SERVICE_ACCOUNT`                                                          | `deployer@<proyecto>.iam.gserviceaccount.com`                                 |
+| variable | `AR_REPOSITORY`, `CLOUD_RUN_SERVICE`                                           | `kata`, `kata-api-staging`                                                    |
+| variable | `MIN_INSTANCES`, `MAX_INSTANCES`                                               | staging `0`, production `1` (max por defecto 5)                               |
+| variable | `SUPABASE_URL`                                                                 | cada entorno apunta a su proyecto Supabase                                    |
+| variable | `CORS_ORIGINS`                                                                 | URL del front de ese entorno (una sola, sin comas)                            |
+| variable | `COOKIE_SAMESITE`                                                              | `lax` si front y API comparten dominio; `none` si no                          |
+| variable | `SECRET_DATABASE_URL`, `SECRET_SUPABASE_PUBLISHABLE_KEY`, `SECRET_CSRF_SECRET` | nombres de los secretos en Secret Manager                                     |
+| variable | `FIREBASE_PROJECT`, `API_URL`, `WEB_URL`                                       | `API_URL` se incrusta en el bundle del front                                  |
+| secreto  | `DIRECT_URL`                                                                   | conexión directa/session (5432) solo para migrar                              |
