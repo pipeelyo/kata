@@ -22,7 +22,12 @@ export const useSession = () =>
 export const useLogin = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: LoginRequest) => api<AuthResponse>('POST', '/auth/login', body),
+    mutationFn: async (body: LoginRequest) => {
+      const res = await api<AuthResponse>('POST', '/auth/login', body);
+      // Crea el perfil la primera vez y es idempotente después (identity.profiles).
+      await api('POST', '/identity/profiles/me');
+      return res;
+    },
     onSuccess: ({ user }) => qc.setQueryData(SESSION_KEY, user),
   });
 };

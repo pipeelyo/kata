@@ -43,6 +43,7 @@ describe('App', () => {
       logged = true;
       return { status: 200, body: { user: { id: '1', email: 'a@b.co' } } };
     };
+    routes['POST /identity/profiles/me'] = () => ({ status: 200, body: {} });
 
     renderApp();
     await userEvent.type(await screen.findByLabelText('Correo'), 'a@b.co');
@@ -54,6 +55,7 @@ describe('App', () => {
     expect(login.init.credentials).toBe('include');
     expect((login.init.headers as Record<string, string>)['X-CSRF-Token']).toBe('tok');
     expect(login.init.body).toBe(JSON.stringify({ email: 'a@b.co', password: 'secreto' }));
+    expect(calls.some((c) => c.url.endsWith('/identity/profiles/me'))).toBe(true);
   });
 
   it('credenciales inválidas muestran un error sin detalles del servidor', async () => {
