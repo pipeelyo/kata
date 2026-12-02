@@ -1,7 +1,9 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
+import { Public } from '../auth/public.decorator.js';
 import { READINESS_CHECKS, type ReadinessCheck } from './readiness.js';
 
+@Public()
 @SkipThrottle()
 @Controller()
 export class HealthController {

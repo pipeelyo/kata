@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from './env.js';
 
-const base = { DATABASE_URL: 'postgresql://u:p@h:6543/db' };
+const base = {
+  DATABASE_URL: 'postgresql://u:p@h:6543/db',
+  SUPABASE_URL: 'https://x.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'pk',
+  CSRF_SECRET: 'a'.repeat(32),
+};
 
 describe('validateEnv', () => {
   it('aplica defaults y parte CORS_ORIGINS', () => {
@@ -15,9 +20,15 @@ describe('validateEnv', () => {
     expect(() => validateEnv({})).toThrow(/CORS_ORIGINS/);
   });
 
+  it('SameSite=None exige cookies Secure', () => {
+    const e = { ...base, CORS_ORIGINS: 'http://a.test', COOKIE_SAMESITE: 'none' };
+    expect(() => validateEnv({ ...e, COOKIE_SECURE: 'false' })).toThrow(/SameSite=None/);
+    expect(validateEnv({ ...e, COOKIE_SECURE: 'true' }).COOKIE_SAMESITE).toBe('none');
+  });
+
   it('rechaza una DATABASE_URL que no es de Postgres', () => {
-    expect(() => validateEnv({ CORS_ORIGINS: 'http://a.test', DATABASE_URL: 'mysql://x' })).toThrow(
-      /DATABASE_URL/,
-    );
+    expect(() =>
+      validateEnv({ ...base, CORS_ORIGINS: 'http://a.test', DATABASE_URL: 'mysql://x' }),
+    ).toThrow(/DATABASE_URL/);
   });
 });
