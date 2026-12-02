@@ -4,3 +4,19 @@ export interface ApiError {
   message: string;
   requestId?: string;
 }
+
+// --- /auth/* ---
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+export interface AuthResponse {
+  user: AuthUser;
+}
+export interface CsrfResponse {
+  csrfToken: string;
+}
