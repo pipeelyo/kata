@@ -9,7 +9,7 @@ export async function startApp(seatCount: number) {
     DATABASE_URL: process.env.TEST_DATABASE_URL,
     DB_POOL_MAX: '10',
     AUTH_MODE: 'local',
-    LOCAL_AUTH_PASSWORD: 'clave-de-prueba',
+    LOCAL_AUTH_PASSWORD: randomUUID(),
     RATE_LIMIT_PER_MIN: '1000',
   });
   const { AppModule } = await import('../../src/app.module.js');

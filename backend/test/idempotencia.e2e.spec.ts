@@ -20,7 +20,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('idempotencia de la reserva', ()
     const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
     const post = (path: string) => agent.post(path).set('x-csrf-token', csrf);
     await post('/api/auth/login')
-      .send({ email: 'beto@local.test', password: 'clave-de-prueba' })
+      .send({ email: 'beto@local.test', password: process.env.LOCAL_AUTH_PASSWORD })
       .expect(200);
     await post(`/api/seats/${t.seats[0]}/hold`).expect(200);
 

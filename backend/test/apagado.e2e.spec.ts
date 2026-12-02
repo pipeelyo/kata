@@ -12,7 +12,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('apagado con canales abiertos', 
     const login = await agent
       .post('/api/auth/login')
       .set('x-csrf-token', csrf)
-      .send({ email: 'ana@local.test', password: 'clave-de-prueba' })
+      .send({ email: 'ana@local.test', password: process.env.LOCAL_AUTH_PASSWORD })
       .expect(200);
     const cookie = [login.headers['set-cookie']]
       .flat()

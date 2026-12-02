@@ -640,7 +640,7 @@
     if(k==='f'){
       e.preventDefault();
       if(!inSlides()){setSlides(true,here());}
-      if(document.fullscreenElement){document.exitFullscreen();}
+      if(document.fullscreenElement){document.exitFullscreen().catch(function(){});}
       else if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen().catch(function(){});}
     } else if(k==='n'){
       e.preventDefault();
@@ -676,5 +676,5 @@
   mark('resumen');
   window.deck=deck; /* lo usa la verificación */
   var start=parseInt(new URLSearchParams(location.search).get('slide'),10);
-  if(start>0){document.fonts.ready.then(function(){setSlides(true,start-1);});}
+  if(start>0){document.fonts.ready.then(function(){setSlides(true,start-1);}).catch(function(){});}
 })();

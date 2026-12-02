@@ -19,7 +19,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('HU1 vuelos', () => {
     const login = await agent
       .post('/api/auth/login')
       .set('x-csrf-token', csrf)
-      .send({ email, password: 'clave-de-prueba' })
+      .send({ email, password: process.env.LOCAL_AUTH_PASSWORD })
       .expect(200);
     const cookies = ([login.headers['set-cookie']].flat() as string[])
       .map((c) => c.split(';')[0])

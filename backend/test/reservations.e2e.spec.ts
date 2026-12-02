@@ -19,7 +19,7 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
       DATABASE_URL: url,
       DB_POOL_MAX: '10',
       AUTH_MODE: 'local',
-      LOCAL_AUTH_PASSWORD: 'clave-de-prueba',
+      LOCAL_AUTH_PASSWORD: randomUUID(),
       RATE_LIMIT_PER_MIN: '1000',
     });
     const { AppModule } = await import('../src/app.module.js');
@@ -62,7 +62,7 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     await agent
       .post('/api/auth/login')
       .set('x-csrf-token', csrf)
-      .send({ email, password: 'clave-de-prueba' })
+      .send({ email, password: process.env.LOCAL_AUTH_PASSWORD })
       .expect(200);
     const post = (path: string) => agent.post(path).set('x-csrf-token', csrf);
     return { agent, post, csrf };
