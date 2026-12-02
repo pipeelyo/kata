@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../platform/auth/auth.types.js';
 import { CurrentUser } from '../../../platform/auth/current-user.decorator.js';
+import { Roles } from '../../../platform/auth/roles.decorator.js';
 import { unwrap } from '../../../platform/http/unwrap.js';
 import { ConfirmBooking } from '../application/confirm-booking.js';
 import { HoldSeat } from '../application/hold-seat.js';
@@ -57,6 +58,17 @@ export class ReservationsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     unwrap(await this.release.execute({ seatId, userId: user.id }));
+  }
+
+  /** Libera el bloqueo de cualquier pasajero. Una reserva confirmada no se puede anular. */
+  @Roles('ADMIN')
+  @HttpCode(204)
+  @Delete('seats/:id/admin-hold')
+  async forceRelease(
+    @Param('id', ParseUUIDPipe) seatId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    unwrap(await this.release.execute({ seatId, userId: user.id, anyHolder: true }));
   }
 
   @Post('bookings')

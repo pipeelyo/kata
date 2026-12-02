@@ -18,12 +18,16 @@ export class ReleaseSeat {
     private readonly clock: Clock,
   ) {}
 
-  execute(cmd: { seatId: string; userId: string }) {
+  /** `anyHolder`: un administrador libera el bloqueo de otra persona; queda como actor. */
+  execute(cmd: { seatId: string; userId: string; anyHolder?: boolean }) {
     return this.uow.run(async () => {
       const seat = await this.seats.findById(cmd.seatId);
       if (!seat) return err(new NotFoundError('Asiento no encontrado'));
-      if (!(await this.seats.release(seat.id, cmd.userId))) {
-        return err(new ConflictError('No tienes un bloqueo sobre este asiento'));
+      if (!(await this.seats.release(seat.id, cmd.anyHolder ? null : cmd.userId))) {
+        const why = cmd.anyHolder
+          ? 'El asiento no está bloqueado'
+          : 'No tienes un bloqueo sobre este asiento';
+        return err(new ConflictError(why));
       }
       await this.events.publish([
         seatEvent('SeatReleased', {

@@ -153,7 +153,7 @@ describe('mapa de asientos', () => {
       'El vuelo cambió de estado: DELAYED',
     );
     expect(emit({ type: 'SeatReleased', seatId: 's1A' })).toContain(
-      'Tu bloqueo del asiento 1A venció.',
+      'Tu bloqueo del asiento 1A venció o fue liberado.',
     );
     channel.handlers.state('live');
     channel.handlers.resync();

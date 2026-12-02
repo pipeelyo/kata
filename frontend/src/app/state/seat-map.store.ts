@@ -34,7 +34,7 @@ export class SeatMapStore implements OnDestroy {
         const before = this.mine();
         this.seats.update((s) => applySeatEvent(s, e));
         if (before && !this.mine() && !this.busy() && !this.booking()) {
-          this.message.set(`Tu bloqueo del asiento ${before.label} venció.`);
+          this.message.set(`Tu bloqueo del asiento ${before.label} venció o fue liberado.`);
         } else if (e.type !== 'FlightStatusChanged') {
           const label = this.seats().find((s) => s.id === e.seatId)?.label;
           if (e.type === 'SeatHeld') this.message.set(`Asiento ${label} bloqueado temporalmente.`);

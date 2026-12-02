@@ -13,7 +13,7 @@ import { RouterLink } from '@angular/router';
 import { FlightSummary, PaymentToken, Seat } from '@repo/contracts';
 import { SeatMapStore } from '../state/seat-map.store';
 import { ConnectionBadge } from '../ui/connection-badge';
-import { money, position } from '../ui/format';
+import { money, position, seatRows } from '../ui/format';
 import { CheckoutPanel } from './checkout-panel';
 
 @Component({
@@ -153,19 +153,7 @@ export class SeatMapPage implements OnInit, OnDestroy {
   protected readonly focusedSeat = signal('');
   protected readonly focused = computed(() => this.focusedSeat() || this.store.seats()[0]?.id);
 
-  protected readonly rows = computed(() => {
-    const rows = new Map<string, Seat[]>();
-    for (const seat of this.store.seats()) {
-      const number = seat.label.slice(0, -1);
-      rows.set(number, [...(rows.get(number) ?? []), seat]);
-    }
-    return [...rows]
-      .map(([number, seats]) => ({
-        number: Number(number),
-        seats: seats.sort((a, b) => a.label.localeCompare(b.label)),
-      }))
-      .sort((a, b) => a.number - b.number);
-  });
+  protected readonly rows = computed(() => seatRows(this.store.seats()));
 
   private readonly now = signal(Date.now());
   private readonly clock = setInterval(() => this.now.set(Date.now()), 1000);

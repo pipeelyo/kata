@@ -1,4 +1,4 @@
-import type { FlightStatus } from '@repo/contracts';
+import type { FlightStatus, Seat } from '@repo/contracts';
 
 export const STATUS: Record<FlightStatus, { label: string; icon: string }> = {
   SCHEDULED: { label: 'Programado', icon: '✓' },
@@ -27,4 +27,18 @@ export const duration = (from: string, to: string): string => {
 export const position = (label: string): string => {
   const letter = label.slice(-1);
   return 'AF'.includes(letter) ? 'Ventana' : 'BE'.includes(letter) ? 'Centro' : 'Pasillo';
+};
+
+export const seatRows = (seats: Seat[]): { number: number; seats: Seat[] }[] => {
+  const rows = new Map<string, Seat[]>();
+  for (const seat of seats) {
+    const number = seat.label.slice(0, -1);
+    rows.set(number, [...(rows.get(number) ?? []), seat]);
+  }
+  return [...rows]
+    .map(([number, list]) => ({
+      number: Number(number),
+      seats: list.sort((a, b) => a.label.localeCompare(b.label)),
+    }))
+    .sort((a, b) => a.number - b.number);
 };

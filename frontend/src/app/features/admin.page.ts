@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { FlightStatus, FlightSummary } from '@repo/contracts';
 import { firstValueFrom } from 'rxjs';
 import { apiUrl, errorMessage } from '../core/api';
@@ -11,7 +12,7 @@ import { CITY, STATUS } from '../ui/format';
 
 /** Solo ADMIN: cambia el estado de un vuelo; los demás lo ven en vivo. */
 @Component({
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, RouterLink],
   template: `
     <section class="card">
       <h1>Administrar vuelos</h1>
@@ -70,6 +71,9 @@ import { CITY, STATUS } from '../ui/format';
               {{ status[s].label }}
             </button>
           }
+          <a class="btn link" [routerLink]="['/admin/flights', f.id]" [state]="{ flight: f }">
+            Ver sillas
+          </a>
         </div>
       </article>
     } @empty {

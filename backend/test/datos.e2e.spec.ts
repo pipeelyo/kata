@@ -103,6 +103,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
     }
   });
 
+  it('un admin libera el bloqueo de otra persona; nadie más puede, y no anula ventas', async () => {
+    // Pasajero propio: así otros archivos no le quitan el bloqueo.
+    const agent = request.agent(t.app.getHttpServer());
+    const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
+    const password = `Aa1-${randomUUID()}`;
+    const { body } = await agent
+      .post('/api/auth/register')
+      .set('x-csrf-token', csrf)
+      .send({ email: `${randomUUID()}@cobertura.test`, password })
+      .expect(200);
+    const admin = await login('admin@local.test');
+    const seat = t.seats[1]!;
+    const mine = () => t.db.seat.findUniqueOrThrow({ where: { id: seat } });
+
+    await agent.post(`/api/seats/${seat}/hold`).set('x-csrf-token', csrf).expect(200);
+    await agent.delete(`/api/seats/${seat}/admin-hold`).set('x-csrf-token', csrf).expect(403);
+    expect((await mine()).heldBy).toBe(body.user.id);
+    await admin.del(`/api/seats/${seat}/admin-hold`).expect(204);
+    expect(await mine()).toMatchObject({ status: 'AVAILABLE', heldBy: null });
+    await admin.del(`/api/seats/${seat}/admin-hold`).expect(409);
+    await admin.del(`/api/seats/${randomUUID()}/admin-hold`).expect(404);
+
+    await t.db.seat.update({ where: { id: seat }, data: { status: 'BOOKED' } });
+    await admin.del(`/api/seats/${seat}/admin-hold`).expect(409);
+    expect((await mine()).status).toBe('BOOKED');
+    await t.db.seat.update({ where: { id: seat }, data: { status: 'AVAILABLE' } });
+  });
+
   it('auditoría: filtros, fechas y cursor', async () => {
     const audit = t.app.get<AuditUseCases>(AUDIT_USE_CASES);
     for (let i = 0; i < 2; i++) {

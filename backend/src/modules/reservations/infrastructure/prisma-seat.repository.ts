@@ -41,9 +41,9 @@ export class PrismaSeatRepository implements SeatRepository {
       RETURNING id, flight_id AS "flightId"`;
   }
 
-  async release(seatId: string, userId: string): Promise<boolean> {
+  async release(seatId: string, holder: string | null): Promise<boolean> {
     const { count } = await this.tx.client.seat.updateMany({
-      where: { id: seatId, status: 'HELD', heldBy: userId },
+      where: { id: seatId, status: 'HELD', ...(holder && { heldBy: holder }) },
       data: { status: 'AVAILABLE', heldBy: null, heldUntil: null },
     });
     return count === 1;
