@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "ng serve",
+    "dev:local": "ng serve",
     "build": "ng build",
     "typecheck": "tsc -p tsconfig.json --noEmit && ngc -p tsconfig.json --noEmit",
     "lint": "eslint .",

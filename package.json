@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "local": "pnpm install && pnpm --filter @repo/contracts build && docker compose up -d --build --wait db && (test -f backend/.env.local || cp backend/.env.local.example backend/.env.local) && pnpm --filter @repo/api db:setup && pnpm --parallel --filter @repo/api --filter @repo/web run dev:local",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",
