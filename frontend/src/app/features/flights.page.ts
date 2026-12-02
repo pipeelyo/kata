@@ -134,6 +134,11 @@ export class FlightsPage implements OnDestroy {
     state: (s) => this.connection.set(s),
   });
 
+  // Al entrar ya se ven los vuelos de la búsqueda por defecto (BOG → MDE, mañana).
+  constructor() {
+    void this.search();
+  }
+
   ngOnDestroy(): void {
     this.sub.unsubscribe();
   }
