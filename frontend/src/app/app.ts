@@ -6,12 +6,16 @@ import { SessionStore } from './core/session';
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink],
   template: `
-    <header>
-      <span class="grow">Reservas de vuelos en tiempo real</span>
+    <header class="topbar">
+      <a class="brand" routerLink="/"><i aria-hidden="true">✈</i> Portal de Vuelos</a>
       @if (session.user(); as user) {
-        <a routerLink="/">Vuelos</a>
-        <span>{{ user.email }}</span>
-        <button type="button" (click)="session.logout()">Salir</button>
+        <a class="btn link" routerLink="/">Buscar vuelos</a>
+        <span class="grow"></span>
+        <span class="muted">{{ user.email }}</span>
+        <button class="btn alt" type="button" (click)="session.logout()">Salir</button>
+      } @else {
+        <span class="grow"></span>
+        <span class="muted">Prototipo técnico · Reservas en tiempo real</span>
       }
     </header>
     <main><router-outlet /></main>
