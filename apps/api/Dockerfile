@@ -2,7 +2,7 @@
 #   docker build -f apps/api/Dockerfile -t kata-api .
 
 # ---- build: instala todo, compila y deja solo las dependencias de producción ----
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 ENV CI=true
 RUN corepack enable
 WORKDIR /repo
@@ -21,7 +21,7 @@ RUN cd /out/node_modules/.pnpm \
     && find /out/node_modules -type l ! -exec test -e {} \; -delete
 
 # ---- runtime: imagen pequeña, sin shell de build, usuario sin privilegios ----
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
