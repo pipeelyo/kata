@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
-  type OnApplicationShutdown,
+  type BeforeApplicationShutdown,
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -21,7 +21,7 @@ const TYPES = ['SeatHeld', 'SeatReleased', 'SeatBooked', 'FlightStatusChanged'];
  * Con LISTEN_DATABASE_URL pasan por pg_notify, así llegan a los clientes de TODAS las instancias.
  */
 @Injectable()
-export class RealtimeHub implements OnModuleInit, OnApplicationShutdown {
+export class RealtimeHub implements OnModuleInit, BeforeApplicationShutdown {
   private readonly log = new Logger(RealtimeHub.name);
   private listener?: pg.Client;
   private stopped = false;
@@ -63,7 +63,8 @@ export class RealtimeHub implements OnModuleInit, OnApplicationShutdown {
     }
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  // Antes de cerrar el servidor HTTP: este espera a las conexiones abiertas, y el SSE no termina solo.
+  async beforeApplicationShutdown(): Promise<void> {
     this.stopped = true;
     this.events$.complete();
     await this.listener?.end();
