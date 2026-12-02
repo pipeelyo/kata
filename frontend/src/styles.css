@@ -400,7 +400,7 @@ main {
 .cabin-row {
   display: grid;
   grid-template-columns: repeat(3, 44px) 32px repeat(3, 44px);
-  gap: 6px;
+  gap: 4px; /* 7 columnas deben caber en 375 px sin desplazar */
   align-items: center;
   text-align: center;
   font-size: 13px;
