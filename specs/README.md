@@ -5,7 +5,7 @@ Se trabaja una fase a la vez, con aprobación entre fases.
 | Fase  | Entregable                               | Estado    |
 | ----- | ---------------------------------------- | --------- |
 | 0     | Preparación                              | hecha     |
-| 1     | `constitution.md`                        | pendiente |
+| 1     | `constitution.md`                        | hecha     |
 | 2     | `001-…` a `004-…` (HU1 a HU4)            | pendiente |
 | 3     | `plan.md`, `data-model.md`, `contracts/` | pendiente |
 | 4     | `tasks.md`                               | pendiente |
