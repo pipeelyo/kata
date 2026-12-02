@@ -25,7 +25,7 @@ Abre http://localhost:4200. Usuarios de demostración: `ana@local.test`, `beto@l
 
 El seed crea vuelos para hoy y dos días más; se refrescan al volver a ejecutar `pnpm local`.
 
-Cambiar el estado de un vuelo (solo ADMIN, con la cookie de sesión y el token CSRF): `PATCH /flights/:id/status` con `{"status":"DELAYED"}`.
+Cambiar el estado de un vuelo: entra con `admin@local.test` y abre «Administrar vuelos» (por API, solo ADMIN: `PATCH /api/flights/:id/status` con `{"status":"DELAYED"}`).
 
 ## Pruebas
 

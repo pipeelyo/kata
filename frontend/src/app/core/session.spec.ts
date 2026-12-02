@@ -66,7 +66,9 @@ describe('sesión e interceptor', () => {
   it('carga la sesión, la renueva si venció o la deja vacía', async () => {
     let result = session.load();
     await reply('/api/auth/me', { user });
+    await reply('/api/identity/profiles/me', { role: 'ADMIN' });
     expect(await result).toEqual(user);
+    expect(session.isAdmin()).toBe(true);
 
     result = session.load();
     await reply('/api/auth/me', {}, 401);
@@ -75,7 +77,10 @@ describe('sesión e interceptor', () => {
     http.match('/api/auth/csrf').forEach((r) => r.flush({ csrfToken: 't' }));
     await reply('/api/auth/refresh');
     await reply('/api/auth/me', { user });
+    // Sin perfil legible no se asume administrador.
+    await reply('/api/identity/profiles/me', {}, 404);
     expect(await result).toEqual(user);
+    expect(session.isAdmin()).toBe(false);
 
     result = session.load();
     await reply('/api/auth/me', {}, 401);

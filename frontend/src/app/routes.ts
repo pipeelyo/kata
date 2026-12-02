@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/session';
+import { adminGuard, authGuard } from './core/session';
+import { AdminPage } from './features/admin.page';
 import { FlightsPage } from './features/flights.page';
 import { LoginPage } from './features/login.page';
 import { OccupancyPage } from './features/occupancy.page';
@@ -10,5 +11,6 @@ export const routes: Routes = [
   { path: '', component: FlightsPage, canActivate: [authGuard] },
   { path: 'flights/:id', component: SeatMapPage, canActivate: [authGuard] },
   { path: 'flights/:id/occupancy', component: OccupancyPage, canActivate: [authGuard] },
+  { path: 'admin', component: AdminPage, canActivate: [adminGuard] },
   { path: '**', redirectTo: '' },
 ];

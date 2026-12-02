@@ -5,11 +5,15 @@ import { AuthResponse, AuthUser, RegisterResponse } from '@repo/contracts';
 import { firstValueFrom } from 'rxjs';
 import { apiUrl } from './api';
 
+type Role = { role: 'USER' | 'ADMIN' };
+
 @Injectable({ providedIn: 'root' })
 export class SessionStore {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   readonly user = signal<AuthUser | null>(null);
+  /** Solo decide qué se muestra: el permiso lo exige la API en cada petición. */
+  readonly isAdmin = signal(false);
 
   /** Consulta la sesión; si el access token venció, el interceptor no renueva rutas /auth. */
   async load(): Promise<AuthUser | null> {
@@ -24,7 +28,15 @@ export class SessionStore {
         this.user.set(null);
       }
     }
+    this.isAdmin.set(!!this.user() && (await this.readRole()));
     return this.user();
+  }
+
+  private async readRole(): Promise<boolean> {
+    return firstValueFrom(this.http.get<Role>(apiUrl('/identity/profiles/me'))).then(
+      (p) => p.role === 'ADMIN',
+      () => false,
+    );
   }
 
   async login(email: string, password: string): Promise<void> {
@@ -46,11 +58,12 @@ export class SessionStore {
 
   private async enter(user: AuthUser, displayName?: string): Promise<void> {
     const profile = apiUrl('/identity/profiles/me');
-    await firstValueFrom(this.http.post(profile, {}));
+    const { role } = await firstValueFrom(this.http.post<Role>(profile, {}));
     // La cuenta ya existe: si el nombre no se guarda, no se bloquea la entrada.
     if (displayName) {
       await firstValueFrom(this.http.patch(profile, { displayName })).catch(() => undefined);
     }
+    this.isAdmin.set(role === 'ADMIN');
     this.user.set(user);
     await this.router.navigateByUrl('/');
   }
@@ -58,6 +71,7 @@ export class SessionStore {
   async logout(): Promise<void> {
     await firstValueFrom(this.http.post(apiUrl('/auth/logout'), {}));
     this.user.set(null);
+    this.isAdmin.set(false);
     await this.router.navigateByUrl('/login');
   }
 }
@@ -66,4 +80,11 @@ export const authGuard: CanActivateFn = async () => {
   const session = inject(SessionStore);
   const router = inject(Router);
   return session.user() || (await session.load()) ? true : router.parseUrl('/login');
+};
+
+export const adminGuard: CanActivateFn = async () => {
+  const session = inject(SessionStore);
+  const router = inject(Router);
+  if (!session.user() && !(await session.load())) return router.parseUrl('/login');
+  return session.isAdmin() ? true : router.parseUrl('/');
 };

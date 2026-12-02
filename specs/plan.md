@@ -47,6 +47,7 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 - **Respaldo:** refresco cada 4 s (no 5, como dice el documento) para que el desfase quede bajo 5 s.
 - **Un bloqueo por pasajero**, boleto solo en pantalla, dashboard con sesión.
 - Registro público con nombre, correo y contraseña (cambio del 2026-12-02; antes no había registro). La cuenta nueva siempre es `USER`. Sin recuperación de contraseña.
+- Pantalla «Administrar vuelos» (solo `ADMIN`) para cambiar el estado (añadida el 2026-12-02; antes solo por la API).
 
 ## Cambios pendientes sobre el prototipo
 
