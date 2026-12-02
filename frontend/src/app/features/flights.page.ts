@@ -1,79 +1,135 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { FlightStatus, FlightSummary } from '@repo/contracts';
+import { FlightSummary } from '@repo/contracts';
 import { firstValueFrom } from 'rxjs';
 import { apiUrl, errorMessage } from '../core/api';
-import { CONNECTION_LABEL, ConnectionState, RealtimeService } from '../core/realtime.service';
+import { ConnectionState, RealtimeService } from '../core/realtime.service';
 import { applyFlightEvent } from '../state/apply-event';
-
-export const STATUS_LABEL: Record<FlightStatus, string> = {
-  SCHEDULED: 'Programado',
-  DELAYED: 'Retrasado',
-  CANCELLED: 'Cancelado',
-  SOLD_OUT: 'Agotado',
-};
+import { ConnectionBadge } from '../ui/connection-badge';
+import { CITY, duration, money, STATUS } from '../ui/format';
 
 @Component({
-  imports: [FormsModule, RouterLink, DatePipe, CurrencyPipe],
+  imports: [FormsModule, RouterLink, DatePipe, ConnectionBadge],
   template: `
-    <h1>Buscar vuelos</h1>
-    <form class="row" (ngSubmit)="search()">
-      <label>Origen <input name="origin" maxlength="3" required [(ngModel)]="origin" /></label>
-      <label>
-        Destino <input name="destination" maxlength="3" required [(ngModel)]="destination" />
-      </label>
-      <label>Fecha (UTC) <input name="date" type="date" required [(ngModel)]="date" /></label>
-      <button class="btn" type="submit">Buscar</button>
-    </form>
-    <p>
-      <span class="pill" [class.live]="connection() === 'live'">{{ labels[connection()] }}</span>
-    </p>
-    <p class="error" role="alert">{{ error() }}</p>
+    <section class="card">
+      <div class="head">
+        <div>
+          <h1>Encuentra tu próximo vuelo</h1>
+          <p class="muted">Horarios, tarifas y estados se actualizan sin recargar la página.</p>
+        </div>
+        <app-connection-badge [state]="connection()" />
+      </div>
+      <form class="search" (ngSubmit)="search()">
+        <label class="field">
+          Origen
+          <input name="origin" list="airports" maxlength="3" required [(ngModel)]="origin" />
+        </label>
+        <label class="field">
+          Destino
+          <input
+            name="destination"
+            list="airports"
+            maxlength="3"
+            required
+            [(ngModel)]="destination"
+          />
+        </label>
+        <label class="field">
+          Fecha (UTC) <input name="date" type="date" required [(ngModel)]="date" />
+        </label>
+        <button class="btn" type="submit">Buscar vuelos</button>
+      </form>
+      <datalist id="airports">
+        @for (code of airports; track code) {
+          <option [value]="code">{{ cities[code] }}</option>
+        }
+      </datalist>
+    </section>
+
+    @if (error()) {
+      <div class="notice error" role="alert">
+        <span>{{ error() }}</span>
+        <button class="btn alt" type="button" (click)="search()">Reintentar</button>
+      </div>
+    }
+
     <div aria-live="polite">
-      @for (f of flights(); track f.id) {
-        <article class="card flight">
-          <div>
-            <strong>{{ f.code }} · {{ f.origin }} → {{ f.destination }}</strong>
-            <div>{{ f.departsAt | date: 'short' }} — {{ f.arrivesAt | date: 'shortTime' }}</div>
-            <span class="pill" [class.warn]="f.status !== 'SCHEDULED'">{{ status[f.status] }}</span>
-          </div>
-          <strong>{{ f.price | currency: f.currency : 'code' : '1.0-0' }}</strong>
-          <div>
-            @if (f.status === 'CANCELLED' || f.status === 'SOLD_OUT') {
-              <button class="btn" disabled>Elegir vuelo</button>
-            } @else {
-              <a class="btn" [routerLink]="['/flights', f.id]">Elegir vuelo</a>
-            }
-            <a class="btn alt" [routerLink]="['/flights', f.id, 'occupancy']">Ocupación</a>
-          </div>
-        </article>
-      } @empty {
-        <p>
-          {{ searched() ? 'No hay vuelos para esa búsqueda.' : 'Elige origen, destino y fecha.' }}
-        </p>
+      @if (loading()) {
+        <span class="sr-only">Cargando vuelos</span>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      } @else {
+        @for (f of flights(); track f.id) {
+          <article class="card flight {{ f.status }}">
+            <div>
+              <strong>Vuelo {{ f.code }}</strong>
+              <span class="badge {{ f.status }}">
+                <span aria-hidden="true">{{ status[f.status].icon }}</span>
+                {{ status[f.status].label }}
+              </span>
+              <div class="times num">
+                <div>
+                  <b>{{ f.departsAt | date: 'HH:mm' }}</b>{{ f.origin }} · {{ cities[f.origin] }}
+                </div>
+                <div class="leg">{{ duration(f.departsAt, f.arrivesAt) }}</div>
+                <div>
+                  <b>{{ f.arrivesAt | date: 'HH:mm' }}</b>{{ f.destination }} ·
+                  {{ cities[f.destination] }}
+                </div>
+              </div>
+            </div>
+            <div class="actions">
+              @if (f.status === 'CANCELLED' || f.status === 'SOLD_OUT') {
+                <button class="btn" disabled>No disponible</button>
+              } @else {
+                <div class="price num">
+                  <small>Tarifa desde</small>{{ money(f.price, f.currency) }}
+                </div>
+                <a class="btn" [routerLink]="['/flights', f.id]" [state]="{ flight: f }">
+                  Elegir vuelo
+                </a>
+              }
+              <a
+                class="btn alt"
+                [routerLink]="['/flights', f.id, 'occupancy']"
+                [state]="{ flight: f }"
+              >
+                Ocupación
+              </a>
+            </div>
+          </article>
+        } @empty {
+          <p class="card muted">
+            {{ searched() ? 'No hay vuelos para esa búsqueda.' : 'Elige origen, destino y fecha.' }}
+          </p>
+        }
       }
     </div>
   `,
 })
 export class FlightsPage implements OnDestroy {
   private readonly http = inject(HttpClient);
-  protected readonly status = STATUS_LABEL;
-  protected readonly labels = CONNECTION_LABEL;
+  protected readonly status = STATUS;
+  protected readonly cities = CITY;
+  protected readonly airports = Object.keys(CITY);
+  protected readonly money = money;
+  protected readonly duration = duration;
   protected origin = 'BOG';
   protected destination = 'MDE';
   protected date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   protected readonly flights = signal<FlightSummary[]>([]);
   protected readonly searched = signal(false);
+  protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly connection = signal<ConnectionState>('reconnecting');
 
   private readonly sub = inject(RealtimeService).connect(null, {
     event: (e) => this.flights.update((f) => applyFlightEvent(f, e)),
     resync: () => {
-      if (this.searched()) void this.search();
+      if (this.searched()) void this.fetch();
     },
     state: (s) => this.connection.set(s),
   });
@@ -83,6 +139,13 @@ export class FlightsPage implements OnDestroy {
   }
 
   async search(): Promise<void> {
+    this.loading.set(true);
+    await this.fetch();
+    this.loading.set(false);
+  }
+
+  /** Sin esqueletos: es el refresco de fondo. */
+  private async fetch(): Promise<void> {
     const params = new HttpParams({
       fromObject: { origin: this.origin, destination: this.destination, date: this.date },
     });
