@@ -22,19 +22,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ inputs.environment }}
-    env:
-      REGION: ${{ vars.GCP_REGION }}
-      SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
-      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.AR_REPOSITORY }}/api:${{ inputs.ref }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.ref }}
+      - name: Normalizar variables (sin espacios ni saltos de línea)
+        env:
+          RAW_VARS: ${{ toJSON(vars) }}
+        run: |
+          # Un salto de línea pegado al copiar un valor rompe comandos sin que se vea en la UI.
+          echo "$RAW_VARS" | jq -r 'to_entries[] | select(.value | type == "string") | "\(.key)=\(.value | gsub("\\s+"; ""))"' >> "$GITHUB_ENV"
+      - name: Derivar nombres de despliegue
+        run: |
+          {
+            echo "REGION=$GCP_REGION"
+            echo "SERVICE=$CLOUD_RUN_SERVICE"
+            echo "IMAGE=$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/$AR_REPOSITORY/api:${{ inputs.ref }}"
+          } >> "$GITHUB_ENV"
 
       - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.WIF_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
       - name: Construir y publicar la imagen
         run: |
@@ -55,7 +64,10 @@ jobs:
       - name: prisma migrate deploy
         env:
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
-        run: pnpm --filter @repo/api prisma:migrate
+        run: |
+          DIRECT_URL="$(printf '%s' "$DIRECT_URL" | tr -d '[:space:]')"
+          export DIRECT_URL
+          pnpm --filter @repo/api prisma:migrate
 
       # 2) Desplegar la revisión nueva SIN tráfico y con una URL propia (tag `candidate`).
       - name: Revisión que sirve hoy (para rollback)
@@ -78,12 +90,12 @@ jobs:
             --region "$REGION" \
             --image "$IMAGE" \
             --port 8080 \
-            --min-instances "${{ vars.MIN_INSTANCES }}" \
-            --max-instances "${{ vars.MAX_INSTANCES || '5' }}" \
-            --service-account "${{ vars.RUNTIME_SERVICE_ACCOUNT }}" \
+            --min-instances "${{ env.MIN_INSTANCES }}" \
+            --max-instances "${{ env.MAX_INSTANCES || '5' }}" \
+            --service-account "${{ env.RUNTIME_SERVICE_ACCOUNT }}" \
             --allow-unauthenticated \
-            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ vars.CORS_ORIGINS }}@SUPABASE_URL=${{ vars.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=${{ vars.COOKIE_SAMESITE || 'lax' }}" \
-            --set-secrets "DATABASE_URL=${{ vars.SECRET_DATABASE_URL }}:latest,SUPABASE_PUBLISHABLE_KEY=${{ vars.SECRET_SUPABASE_PUBLISHABLE_KEY }}:latest,CSRF_SECRET=${{ vars.SECRET_CSRF_SECRET }}:latest"
+            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ env.CORS_ORIGINS }}@SUPABASE_URL=${{ env.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=${{ env.COOKIE_SAMESITE || 'lax' }}" \
+            --set-secrets "DATABASE_URL=${{ env.SECRET_DATABASE_URL }}:latest,SUPABASE_PUBLISHABLE_KEY=${{ env.SECRET_SUPABASE_PUBLISHABLE_KEY }}:latest,CSRF_SECRET=${{ env.SECRET_CSRF_SECRET }}:latest"
 
       # 3) Health-check de la revisión nueva antes de darle tráfico real.
       - name: Health-check de la candidata
@@ -132,6 +144,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.ref }}
+      - name: Normalizar variables (sin espacios ni saltos de línea)
+        env:
+          RAW_VARS: ${{ toJSON(vars) }}
+        run: |
+          # Un salto de línea pegado al copiar un valor rompe comandos sin que se vea en la UI.
+          echo "$RAW_VARS" | jq -r 'to_entries[] | select(.value | type == "string") | "\(.key)=\(.value | gsub("\\s+"; ""))"' >> "$GITHUB_ENV"
       - name: Habilitar pnpm
         run: corepack enable
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -141,22 +159,22 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @repo/web...
       - name: Build (la URL de la API se incrusta en el bundle)
         env:
-          VITE_API_URL: ${{ vars.API_URL }}
+          VITE_API_URL: ${{ env.API_URL }}
         run: pnpm --filter @repo/web... build
 
       - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
-          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
-          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.WIF_SERVICE_ACCOUNT }}
       - name: Publicar en Firebase Hosting
         working-directory: apps/web
-        run: npx --yes firebase-tools@15.37.0 deploy --only hosting --project "${{ vars.FIREBASE_PROJECT }}" --non-interactive
+        run: npx --yes firebase-tools@15.37.0 deploy --only hosting --project "${{ env.FIREBASE_PROJECT }}" --non-interactive
 
       - name: Humo del front
         run: |
           for i in $(seq 1 10); do
-            curl -fsS "${{ vars.WEB_URL }}" >/dev/null && exit 0
+            curl -fsS "${{ env.WEB_URL }}" >/dev/null && exit 0
             sleep 3
           done
-          echo "::error::El front no responde en ${{ vars.WEB_URL }}"
+          echo "::error::El front no responde en ${{ env.WEB_URL }}"
           exit 1
