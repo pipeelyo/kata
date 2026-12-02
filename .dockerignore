@@ -9,7 +9,7 @@
 .github
 docs
 coverage
-frontend
+frontend/.angular
 backend/src/generated
 !**/.env.local.example
 

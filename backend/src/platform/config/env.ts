@@ -5,6 +5,8 @@ const schema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(8080),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    // Carpeta del front compilado; si está, la API lo sirve en su mismo origen (la fija la imagen).
+    WEB_ROOT: z.string().min(1).optional(),
     CORS_ORIGINS: z
       .string()
       .min(1)

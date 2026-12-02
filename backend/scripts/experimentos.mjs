@@ -11,7 +11,7 @@ const SEATS = 20;
 async function login(base, email) {
   const jar = new Map();
   const call = async (method, path, body, to = base) => {
-    const res = await fetch(to + path, {
+    const res = await fetch(`${to}/api${path}`, {
       method,
       headers: {
         'content-type': 'application/json',
@@ -82,7 +82,7 @@ const [ana, beto] = users;
 for (const u of users) for (const { id } of rows) await u('DELETE', `/seats/${id}/hold`);
 
 // X-2: se bloquea en A y se mide hasta que el cliente SSE conectado a B recibe el evento.
-const stream = await fetch(`${B}/events/stream?flightId=${flightId}`, {
+const stream = await fetch(`${B}/api/events/stream?flightId=${flightId}`, {
   headers: { cookie: beto.cookie() },
 });
 assert.equal(stream.status, 200);

@@ -73,7 +73,12 @@ jobs:
             kata-api:ci
           test "$(docker exec api id -u)" != "0"
           for i in $(seq 1 20); do
-            curl -fsS localhost:8080/health && exit 0
+            if curl -fsS localhost:8080/health; then
+              # El front sale del mismo origen; una ruta de Angular devuelve index.html.
+              curl -fsS -H 'Accept: text/html' localhost:8080/flights | grep -q '<app-root'
+              curl -fsS localhost:8080/api/auth/csrf >/dev/null
+              exit 0
+            fi
             sleep 1
           done
           docker logs api

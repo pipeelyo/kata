@@ -8,8 +8,8 @@ RUN corepack enable
 WORKDIR /repo
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter @repo/api...
-RUN pnpm --filter @repo/api... build
+    pnpm install --frozen-lockfile --filter @repo/api... --filter @repo/web...
+RUN pnpm --filter @repo/api... --filter @repo/web... build
 # Solo dependencias de producción (sin prisma CLI, vitest, etc.). --ignore-scripts: el cliente
 # de Prisma ya está generado y compilado dentro de dist.
 RUN pnpm --filter @repo/api deploy --legacy --prod --ignore-scripts /out \
@@ -27,6 +27,9 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
 COPY --from=build --chown=node:node /out/package.json ./package.json
+# El front se sirve desde el mismo origen que la API.
+COPY --from=build --chown=node:node /repo/frontend/dist/browser ./public
+ENV WEB_ROOT=/app/public
 USER node
 EXPOSE 8080
 # Las migraciones NO corren aquí: las aplica el pipeline (`prisma migrate deploy`) antes de desplegar.

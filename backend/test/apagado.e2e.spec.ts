@@ -8,9 +8,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('apagado con canales abiertos', 
     const t = await startApp(1);
     const url = await t.app.getUrl();
     const agent = request.agent(t.app.getHttpServer());
-    const csrf = (await agent.get('/auth/csrf')).body.csrfToken as string;
+    const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
     const login = await agent
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', csrf)
       .send({ email: 'ana@local.test', password: 'clave-de-prueba' })
       .expect(200);
@@ -18,7 +18,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('apagado con canales abiertos', 
       .flat()
       .map((c) => c!.split(';')[0])
       .join('; ');
-    const stream = await fetch(`${url.replace('[::1]', 'localhost')}/events/stream`, {
+    const stream = await fetch(`${url.replace('[::1]', 'localhost')}/api/events/stream`, {
       headers: { cookie },
     });
     expect(stream.status).toBe(200);

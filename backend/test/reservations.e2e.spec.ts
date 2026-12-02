@@ -58,9 +58,9 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
 
   const login = async (email: string) => {
     const agent = request.agent(app.getHttpServer());
-    const csrf = (await agent.get('/auth/csrf')).body.csrfToken as string;
+    const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
     await agent
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', csrf)
       .send({ email, password: 'clave-de-prueba' })
       .expect(200);
@@ -72,7 +72,7 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
   it('20 solicitudes simultáneas sobre el mismo asiento: exactamente un 200 y 19 409', async () => {
     const users = [await login('ana@local.test'), await login('beto@local.test')];
     const results = await Promise.all(
-      Array.from({ length: 20 }, (_, i) => users[i % 2]!.post(`/seats/${seats[0]}/hold`)),
+      Array.from({ length: 20 }, (_, i) => users[i % 2]!.post(`/api/seats/${seats[0]}/hold`)),
     );
     const codes = results.map((r) => r.status);
     expect(codes.filter((c) => c === 200)).toHaveLength(1);
@@ -81,9 +81,9 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
 
   it('idempotencia: reintentos simultáneos crean una sola reserva', async () => {
     const ana = await login('ana@local.test');
-    await ana.post(`/seats/${seats[1]}/hold`).expect(200);
+    await ana.post(`/api/seats/${seats[1]}/hold`).expect(200);
     const key = randomUUID();
-    const send = () => ana.post('/bookings').set('idempotency-key', key).send(body(seats[1]));
+    const send = () => ana.post('/api/bookings').set('idempotency-key', key).send(body(seats[1]));
     // Simultáneos: uno reserva; los demás ven "en curso" (409) o la respuesta guardada (201).
     const results = await Promise.all([send(), send(), send()]);
     expect(results.every((r) => r.status === 201 || r.status === 409)).toBe(true);
@@ -91,8 +91,8 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     expect(done.length).toBeGreaterThan(0);
     for (const r of done) expect(r.body).toEqual(done[0]!.body);
     expect(await db.booking.count({ where: { seatId: seats[1] } })).toBe(1);
-    await ana.post('/bookings').set('idempotency-key', key).send(body(seats[2])).expect(422);
-    await ana.post('/bookings').send(body(seats[1])).expect(400);
+    await ana.post('/api/bookings').set('idempotency-key', key).send(body(seats[2])).expect(422);
+    await ana.post('/api/bookings').send(body(seats[1])).expect(400);
   });
 
   it(
@@ -101,9 +101,9 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     async () => {
       const ana = await login('ana@local.test');
       const beto = await login('beto@local.test');
-      await ana.post(`/seats/${seats[2]}/hold`).expect(200);
+      await ana.post(`/api/seats/${seats[2]}/hold`).expect(200);
       const book = (u: typeof ana) =>
-        u.post('/bookings').set('idempotency-key', randomUUID()).send(body(seats[2]));
+        u.post('/api/bookings').set('idempotency-key', randomUUID()).send(body(seats[2]));
       await book(beto).expect(409);
       await db.seat.update({ where: { id: seats[2] }, data: { heldUntil: new Date(0) } });
       await book(ana).expect(409);
@@ -112,7 +112,7 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
           timeout: 10_000,
         })
         .toBe('AVAILABLE');
-      const occ = await ana.agent.get(`/flights/${flightId}/occupancy`).expect(200);
+      const occ = await ana.agent.get(`/api/flights/${flightId}/occupancy`).expect(200);
       expect(occ.body).toMatchObject({ booked: 1 });
       expect(occ.body.available + occ.body.held).toBe(2);
     },
@@ -123,11 +123,11 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     const ana = await login('ana@local.test');
     const patch = (u: typeof ana) =>
       u.agent
-        .patch(`/flights/${flightId}/status`)
+        .patch(`/api/flights/${flightId}/status`)
         .set('x-csrf-token', u.csrf)
         .send({ status: 'CANCELLED' });
     await patch(ana).expect(403);
     await patch(admin).expect(200);
-    await ana.post(`/seats/${seats[2]}/hold`).expect(409);
+    await ana.post(`/api/seats/${seats[2]}/hold`).expect(409);
   });
 });

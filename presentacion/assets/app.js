@@ -37,7 +37,7 @@
     A([[530,150],[580,150],[580,208],[630,208]],'datos ficticios',570,230,{dash:true,an:'end'})
   ]);
   D.cont=dia(820,330,'Contenedores: Angular, Cloud Run con NestJS y Supabase',[
-    B(20,110,170,92,'Angular (SPA)',['Componentes standalone,','signals y RxJS','Firebase Hosting']),
+    B(20,110,170,92,'Angular (SPA)',['Componentes standalone,','signals y RxJS','servido por Cloud Run']),
     B(260,40,290,270,'Cloud Run · NestJS',[],'zone'),
     B(276,76,258,52,'API REST',['/auth · /flights · /seats · /bookings']),
     B(276,138,258,74,'Stream SSE',['/events/stream (eventos en vivo)','LISTEN/NOTIFY entre instancias']),
@@ -241,7 +241,7 @@
   function dBack(){
     var s=U.open(1060,680,'Componentes del backend NestJS en arquitectura hexagonal'),u=U;
     s+=u.actor(68,64,'Pasajero')+u.ar([[68,136],[68,250]],'usa',80,196,{an:'start'});
-    s+=u.cmp(8,250,120,100,'Angular SPA','«cliente web»',['Firebase Hosting','signals · RxJS'],'comp');
+    s+=u.cmp(8,250,120,100,'Angular SPA','«cliente web»',['mismo origen','signals · RxJS'],'comp');
     s+=u.zone(156,20,720,606,'«node» API NestJS · Cloud Run (monolito modular)');
     s+=u.zone(168,56,156,472,'Adaptadores de entrada');
     var A=[['Auth','«controller»',['login · refresh · logout']],['Reservations','«controller»',['mapa · hold · confirm']],['Flights','«controller»',['búsqueda · estado']],['JwtAuthGuard','«guard»',['cookie · rol']],['CsrfGuard','«guard»',['X-CSRF-Token']],['EventsStream','«controller»',['SSE por vuelo']]];
@@ -278,7 +278,7 @@
   /* ---- Componentes del frontend ---- */
   function dFront(){
     var s=U.open(1060,520,'Componentes del frontend Angular'),u=U;
-    s+=u.zone(10,20,1040,440,'«node» Angular SPA · Firebase Hosting');
+    s+=u.zone(10,20,1040,440,'«node» Angular SPA · servido por la API en Cloud Run');
     s+=u.zone(24,56,230,340,'Páginas')+u.zone(300,56,210,340,'Estado')+u.zone(556,56,260,340,'Núcleo (core)')+u.zone(862,56,176,340,'Backend NestJS');
     [['FlightsPage','lista y filtros'],['SeatMapPage','mapa y temporizador'],['OccupancyPage','dashboard'],['LoginPage','sesión']].forEach(function(p,i){s+=u.cmp(36,92+i*72,206,60,p[0],'«page»',[p[1]],'comp');});
     s+=u.cmp(312,164,186,60,'SeatMapStore','«facade · signals»',['asientos · bloqueo · pago'],'main');
@@ -301,22 +301,18 @@
     var s=U.open(1060,560,stg?'Despliegue de staging':'Despliegue de producción'),u=U;
     s+=u.node3(10,230,140,110,'«device»','Navegador');
     s+=u.chips(20,284,[['web','Navegador']],130);
-    s+=u.node3(210,40,260,150,'«execution environment»','Firebase Hosting');
-    s+='<rect class="pk pk-comp" x="226" y="86" width="228" height="40" rx="6"/><text class="st" x="340" y="101" text-anchor="middle">«artifact»</text><text class="nm" x="340" y="116" text-anchor="middle">frontend-dist (Angular)</text>';
-    s+=u.chips(226,140,[['cloud','Hosting'],['web','Angular'],['hex','TypeScript']],240);
     s+=u.node3(500,40,200,150,'«node»','Secret Manager');
     s+='<text class="ds" x="512" y="96">DATABASE_URL</text><text class="ds" x="512" y="110">LISTEN_DATABASE_URL</text><text class="ds" x="512" y="124">CSRF_SECRET</text>';
     s+=u.chips(512,140,[['lock','Secretos']],176);
     s+=u.node3(210,230,380,290,'«execution environment»',stg?'Cloud Run · servicio api (staging)':'Cloud Run · servicio api');
     s+='<rect class="pk pk-comp" x="226" y="284" width="338" height="150" rx="6"/><text class="st" x="395" y="300" text-anchor="middle">«artifact»</text><text class="nm" x="395" y="316" text-anchor="middle">Contenedor Docker · Node.js</text>';
-    ['NestJS: módulos hexagonales','API REST y stream SSE','guards e idempotencia','Prisma Client',stg?'instancias: min 0 · max 2 (prueba entre instancias)':'instancias: min 1 · max 3 (tope propuesto)'].forEach(function(t,i){s+='<text class="ds" x="240" y="'+(340+i*17)+'">• '+esc(t)+'</text>';});
+    ['build de Angular, en el mismo origen','NestJS: módulos hexagonales','API REST (/api) y stream SSE','guards e idempotencia','Prisma Client',stg?'instancias: min 0 · max 2 (prueba entre instancias)':'instancias: min 1 · max 3 (tope propuesto)'].forEach(function(t,i){s+='<text class="ds" x="240" y="'+(340+i*17)+'">• '+esc(t)+'</text>';});
     s+=u.chips(226,452,[['cloud','Cloud Run'],['box','Docker'],['hex','Node.js'],['hex','NestJS'],['db','Prisma']],350);
     s+=u.node3(700,230,340,290,'«node»',stg?'Supabase · proyecto staging (gratuito)':'Supabase · us-east');
     s+=u.cmp(722,282,296,52,'Auth','«servicio»',['login · refresh · JWKS'],'comp')+u.cmp(722,346,296,52,'Supavisor','«pooler» · transaction · :6543',['conexiones de Prisma'],'comp');
     s+=u.cmp(722,410,296,76,'Postgres','«datastore»',['schemas: flights · reservations · platform · audit · identity',stg?'pg_cron · LISTEN / NOTIFY · se pausa por inactividad':'pg_cron libera bloqueos · LISTEN / NOTIFY'],'db');
     s+=u.chips(722,492,[['db','Supabase'],['db','PostgreSQL'],['clock','pg_cron']],310);
-    s+=u.ar([[150,262],[180,262],[180,110],[210,110]],'HTTPS',180,176,{an:'start'});
-    s+=u.ar([[150,310],[210,310]],'REST · SSE',180,302);
+    s+=u.ar([[150,310],[210,310]],'HTTPS',180,302);
     s+=u.ar([[560,230],[560,190]],'lee secretos',568,214,{an:'start'});
     s+=u.ar([[590,308],[722,308]],'JWKS · login',656,300);
     s+=u.ar([[590,372],[722,372]],'pooler :6543 (Prisma)',656,364);
@@ -336,11 +332,9 @@
     s+=u.ar([[340,210],[380,210]],'dispara',360,202);
     s+=u.node3(790,30,250,80,'«node»','Artifact Registry')+u.chips(800,78,[['box','imagen Docker']],230);
     s+=u.node3(790,130,250,80,'«node»','Cloud Run')+'<text class="ds" x="802" y="196">staging primero, producción después</text>';
-    s+=u.node3(790,230,250,80,'«node»','Firebase Hosting')+'<text class="ds" x="802" y="296">sube el build de Angular</text>';
     s+=u.node3(790,330,250,80,'«node»','Supabase')+'<text class="ds" x="802" y="396">aplica las migraciones de Prisma</text>';
     s+=u.ar([[704,236],[750,236],[750,70],[790,70]],'imagen',748,60,{an:'end'});
     s+=u.ar([[704,282],[740,282],[740,170],[790,170]],'deploy',738,162,{an:'end'});
-    s+=u.ar([[704,282],[730,282],[730,270],[790,270]],'build',770,262);
     s+=u.ar([[704,236],[722,236],[722,370],[790,370]],'migra',770,362);
     s+=u.legend(20,425,[['ln','flujo'],['comp','paso del pipeline']]);
     return s+'</svg>';}
@@ -531,7 +525,7 @@
     ['vistas','#p-seq>h3,#s-hu2',45,'HU2: dos usuarios disputan el 12C.\nEl segundo recibe 409 y recarga el mapa.'],
     ['vistas','#p-seq>h3,#s-hu3',40,'HU3: confirmación en una transacción.\nBloqueo vencido o ajeno: 409.'],
     ['vistas','#p-seq>h3,#s-hu4',25,'HU4: conteos del servidor, pedidos de nuevo ante cada evento.'],
-    ['vistas','#p-dep>h3,#d-prod',40,'Firebase Hosting, Cloud Run y Supabase.\nSecretos en Secret Manager.'],
+    ['vistas','#p-dep>h3,#d-prod',40,'Cloud Run (web y API) y Supabase.\nSecretos en Secret Manager.'],
     ['vistas','#p-dep>h3,#d-stg',15,'Staging barato que escala a cero.'],
     ['vistas','#p-dep>h3,#d-ci',25,'Lint, fronteras, pruebas, imagen, migraciones y despliegue.\nSi falla, rollback.'],
     ['vistas','#p-dat',30,'Un esquema por módulo, sin llaves foráneas entre esquemas.'],

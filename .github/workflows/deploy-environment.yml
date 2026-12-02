@@ -95,7 +95,7 @@ jobs:
             --max-instances "${{ env.MAX_INSTANCES || '5' }}" \
             --service-account "${{ env.RUNTIME_SERVICE_ACCOUNT }}" \
             --allow-unauthenticated \
-            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ env.CORS_ORIGINS }}@SUPABASE_URL=${{ env.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=${{ env.COOKIE_SAMESITE || 'lax' }}" \
+            --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ env.CORS_ORIGINS }}@SUPABASE_URL=${{ env.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=lax" \
             --set-secrets "DATABASE_URL=${{ env.SECRET_DATABASE_URL }}:latest,SUPABASE_PUBLISHABLE_KEY=${{ env.SECRET_SUPABASE_PUBLISHABLE_KEY }}:latest,CSRF_SECRET=${{ env.SECRET_CSRF_SECRET }}:latest${{ env.SECRET_LISTEN_DATABASE_URL && format(',LISTEN_DATABASE_URL={0}:latest', env.SECRET_LISTEN_DATABASE_URL) || '' }}"
 
       # 3) Health-check de la revisión nueva antes de darle tráfico real.
@@ -135,47 +135,43 @@ jobs:
           fi
           exit 1
 
+  # El front ya va dentro de la imagen de la API. Firebase solo redirige la dirección anterior.
   web:
-    name: Front (Firebase Hosting)
+    name: Redirección (Firebase Hosting)
     needs: api
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ inputs.environment }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
       - name: Normalizar variables (sin espacios ni saltos de línea)
         env:
           RAW_VARS: ${{ toJSON(vars) }}
         run: |
           # Un salto de línea pegado al copiar un valor rompe comandos sin que se vea en la UI.
           echo "$RAW_VARS" | jq -r 'to_entries[] | select(.value | type == "string") | "\(.key)=\(.value | gsub("\\s+"; ""))"' >> "$GITHUB_ENV"
-      - name: Habilitar pnpm
-        run: corepack enable
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @repo/web...
-      - name: Build (la URL de la API se incrusta en el bundle)
+          node-version: 24
+      - name: Generar la redirección (la URL sale de la variable, no del repo)
         run: |
-          pnpm --filter @repo/contracts build
-          pnpm --filter @repo/web exec ng build --define "API_URL='${API_URL}'"
-
+          mkdir -p redirect/public
+          jq -n --arg to "$API_URL" '{hosting: {public: "public",
+            redirects: [{source: "/:path*", destination: ($to + "/:path"), type: 302}]}}' \
+            > redirect/firebase.json
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.WIF_SERVICE_ACCOUNT }}
       - name: Publicar en Firebase Hosting
-        working-directory: frontend
+        working-directory: redirect
         run: npx --yes firebase-tools@15.37.0 deploy --only hosting --project "${{ env.FIREBASE_PROJECT }}" --non-interactive
 
-      - name: Humo del front
+      - name: Humo del front y de la redirección
         run: |
+          curl -fsS -H 'Accept: text/html' "$API_URL/flights" | grep -q '<app-root'
           for i in $(seq 1 10); do
-            curl -fsS "${{ env.WEB_URL }}" >/dev/null && exit 0
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$WEB_URL/login")" = 302 ] && exit 0
             sleep 3
           done
-          echo "::error::El front no responde en ${{ env.WEB_URL }}"
+          echo "::error::$WEB_URL no redirige"
           exit 1

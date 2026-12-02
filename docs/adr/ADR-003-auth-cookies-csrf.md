@@ -13,7 +13,7 @@ Nest expone `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` y `/auth/
 ## Consecuencias
 
 - Robusto frente a robo de tokens por XSS; cambiar de proveedor de identidad toca un solo adaptador.
-- Las cookies exigen que front y API compartan sitio (mismo dominio registrable) o `SameSite=none` + Secure: condiciona el dominio.
+- Las cookies exigen que front y API compartan sitio: se sirven desde el mismo origen (ADR-010) con `SameSite=lax`. `SameSite=none` no basta: Safari bloquea las cookies de terceros.
 - El front debe pedir el token CSRF antes de escribir (ya resuelto en `frontend`).
 
 ## Se revisa cuando

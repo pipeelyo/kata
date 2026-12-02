@@ -72,7 +72,7 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 | ------------------------ | --------------------------------------------------------------- | -------------------------------------- |
 | Base                     | `docker-compose` con Postgres 17 + `pg_cron` y datos de ejemplo | Supabase (`pg_cron` activado)          |
 | API                      | Node                                                            | Cloud Run `us-east4`, 1 a 3 instancias |
-| Front                    | `ng serve`                                                      | Firebase Hosting                       |
+| Front                    | `ng serve`                                                      | El mismo Cloud Run (mismo origen)      |
 | Sesión                   | `AUTH_MODE=local` (rechazado en producción)                     | Supabase Auth                          |
 | Eventos entre instancias | `LISTEN/NOTIFY`                                                 | `LISTEN/NOTIFY` por conexión de sesión |
 

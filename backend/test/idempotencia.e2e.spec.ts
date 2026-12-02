@@ -17,12 +17,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('idempotencia de la reserva', ()
 
   it('201, 409 en curso, 201 repetido, 422 pedido distinto y 400 sin encabezado', async () => {
     const agent = request.agent(t.app.getHttpServer());
-    const csrf = (await agent.get('/auth/csrf')).body.csrfToken as string;
+    const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
     const post = (path: string) => agent.post(path).set('x-csrf-token', csrf);
-    await post('/auth/login')
+    await post('/api/auth/login')
       .send({ email: 'beto@local.test', password: 'clave-de-prueba' })
       .expect(200);
-    await post(`/seats/${t.seats[0]}/hold`).expect(200);
+    await post(`/api/seats/${t.seats[0]}/hold`).expect(200);
 
     // El primer pago se queda esperando: así la primera solicitud sigue "en curso".
     let finishPayment!: () => void;
@@ -35,7 +35,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('idempotencia de la reserva', ()
 
     const key = randomUUID();
     const body = { seatId: t.seats[0], passengerName: 'Beto', paymentToken: 'tok_ok' };
-    const send = (payload = body) => post('/bookings').set('idempotency-key', key).send(payload);
+    const send = (payload = body) =>
+      post('/api/bookings').set('idempotency-key', key).send(payload);
 
     const first = send().then((r) => r);
     await vi.waitFor(() => expect(charge).toHaveBeenCalled());
@@ -48,7 +49,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('idempotencia de la reserva', ()
     const again = await send().expect(201);
     expect(again.body).toEqual(done.body);
     await send({ ...body, passengerName: 'Otro' }).expect(422);
-    await post('/bookings').send(body).expect(400);
+    await post('/api/bookings').send(body).expect(400);
     expect(charge).toHaveBeenCalledTimes(1);
     expect(await t.db.booking.count({ where: { seatId: t.seats[0] } })).toBe(1);
   }, 20_000);

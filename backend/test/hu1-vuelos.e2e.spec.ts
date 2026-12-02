@@ -15,9 +15,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('HU1 vuelos', () => {
 
   const session = async (email: string) => {
     const agent = request.agent(t.app.getHttpServer());
-    const csrf = (await agent.get('/auth/csrf')).body.csrfToken as string;
+    const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken as string;
     const login = await agent
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', csrf)
       .send({ email, password: 'clave-de-prueba' })
       .expect(200);
@@ -34,7 +34,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('HU1 vuelos', () => {
     const found = async (origin: string, destination: string, day: string) =>
       (
         await agent
-          .get(`/flights?origin=${origin}&destination=${destination}&date=${day}`)
+          .get(`/api/flights?origin=${origin}&destination=${destination}&date=${day}`)
           .expect(200)
       ).body.some((f: { id: string }) => f.id === t.flightId);
 
@@ -48,13 +48,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('HU1 vuelos', () => {
     const admin = await session('admin@local.test');
     const patch = (u: typeof ana) =>
       u.agent
-        .patch(`/flights/${t.flightId}/status`)
+        .patch(`/api/flights/${t.flightId}/status`)
         .set('x-csrf-token', u.csrf)
         .send({ status: 'DELAYED' });
 
     const { port } = t.app.getHttpServer().address() as AddressInfo;
     const abort = new AbortController();
-    const stream = await fetch(`http://127.0.0.1:${port}/events/stream`, {
+    const stream = await fetch(`http://127.0.0.1:${port}/api/events/stream`, {
       headers: { cookie: ana.cookies, 'x-request-id': randomUUID() },
       signal: abort.signal,
     });

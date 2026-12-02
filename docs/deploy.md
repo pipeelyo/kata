@@ -2,7 +2,9 @@
 
 Flujo (`.github/workflows/deploy.yml`): CI verde en `main` → **staging** automático → **production** con aprobación manual.
 
-Por entorno, en este orden: imagen → `prisma migrate deploy` → revisión nueva en Cloud Run **sin tráfico** → health-check (`/health`, `/ready`) → 100 % del tráfico → health-check final (rollback a la revisión anterior si falla) → front en Firebase Hosting.
+Por entorno, en este orden: imagen → `prisma migrate deploy` → revisión nueva en Cloud Run **sin tráfico** → health-check (`/health`, `/ready`) → 100 % del tráfico → health-check final (rollback a la revisión anterior si falla) → redirección en Firebase Hosting.
+
+La imagen lleva el front: la web y la API (`/api`) comparten origen. La dirección de la app es la de Cloud Run (`API_URL`); `WEB_URL` es la dirección anterior de Firebase, que redirige a ella.
 
 Si la candidata falla, el tráfico nunca salió de la revisión vigente. **Las migraciones deben ser compatibles hacia atrás** (expand/contract): el rollback cambia de revisión, no deshace la base de datos.
 
@@ -47,9 +49,8 @@ Valores para el proyecto `round-seeker-309101` (región `us-east1`, API `kata-ap
 | `SECRET_CSRF_SECRET`              | `kata-production-csrf-secret`                                                          |
 | `FIREBASE_PROJECT`                | `round-seeker-309101`                                                                  |
 | `WEB_URL`                         | `https://round-seeker-309101.web.app`                                                  |
-| `CORS_ORIGINS`                    | `https://round-seeker-309101.web.app`                                                  |
+| `CORS_ORIGINS`                    | `https://kata-api-741064653110.us-east1.run.app`                                       |
 | `API_URL`                         | `https://kata-api-741064653110.us-east1.run.app`                                       |
-| `COOKIE_SAMESITE`                 | `none` (front y API en dominios distintos; con dominio propio, `lax`)                  |
 | **secreto** `DIRECT_URL`          | conexión de sesión (5432) del usuario `postgres.<ref>`                                 |
 
 Variables de **repositorio**: `DEPLOY_ENABLED=true` (staging queda apagado mientras no exista `STAGING_ENABLED=true`).
@@ -71,10 +72,9 @@ El workflow está apagado por defecto. Cuando GCP y los Environments estén conf
 | variable | `AR_REPOSITORY`, `CLOUD_RUN_SERVICE`                                           | `kata`, `kata-api-staging`                                                    |
 | variable | `MIN_INSTANCES`, `MAX_INSTANCES`                                               | staging `0`, production `1` (max por defecto 5)                               |
 | variable | `SUPABASE_URL`                                                                 | cada entorno apunta a su proyecto Supabase                                    |
-| variable | `CORS_ORIGINS`                                                                 | URL del front de ese entorno (una sola, sin comas)                            |
-| variable | `COOKIE_SAMESITE`                                                              | `lax` si front y API comparten dominio; `none` si no                          |
+| variable | `CORS_ORIGINS`                                                                 | Origen de la app (el mismo `API_URL`)                                         |
 | variable | `SECRET_DATABASE_URL`, `SECRET_SUPABASE_PUBLISHABLE_KEY`, `SECRET_CSRF_SECRET` | nombres de los secretos en Secret Manager                                     |
-| variable | `FIREBASE_PROJECT`, `API_URL`, `WEB_URL`                                       | `API_URL` se incrusta en el bundle del front                                  |
+| variable | `FIREBASE_PROJECT`, `API_URL`, `WEB_URL`                                       | `API_URL`: dirección de la app; `WEB_URL`: la que redirige                    |
 | secreto  | `DIRECT_URL`                                                                   | conexión directa/session (5432) solo para migrar                              |
 
 ## Reservas en tiempo real: ajustes antes de desplegar

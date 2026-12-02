@@ -65,19 +65,19 @@ describe('auth (e2e)', () => {
 
   const agent = () => request.agent(app.getHttpServer());
   const csrf = async (a: ReturnType<typeof agent>) =>
-    (await a.get('/auth/csrf').expect(200)).body.csrfToken as string;
+    (await a.get('/api/auth/csrf').expect(200)).body.csrfToken as string;
 
   it('rutas protegidas → 401 sin cookie; /health sigue público', async () => {
-    await request(app.getHttpServer()).get('/auth/me').expect(401);
+    await request(app.getHttpServer()).get('/api/auth/me').expect(401);
     await request(app.getHttpServer()).get('/health').expect(200);
   });
 
   it('POST sin token CSRF → 403, con token incorrecto → 403', async () => {
     const a = agent();
-    await a.post('/auth/login').send({ email: 'a@b.test', password: 'bien' }).expect(403);
+    await a.post('/api/auth/login').send({ email: 'a@b.test', password: 'bien' }).expect(403);
     await csrf(a);
     await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', 'otro.token')
       .send({ email: 'a@b.test', password: 'bien' })
       .expect(403);
@@ -87,7 +87,7 @@ describe('auth (e2e)', () => {
     const a = agent();
     const t = await csrf(a);
     const res = await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', t)
       .send({ email: 'a@b.test', password: 'mal' })
       .expect(401);
@@ -98,12 +98,12 @@ describe('auth (e2e)', () => {
     const a = agent();
     const t = await csrf(a);
     await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', t)
       .send({ email: 'no', password: 'x' })
       .expect(400);
     await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', t)
       .send({ email: 'a@b.test', password: 'bien', admin: true })
       .expect(400);
@@ -113,7 +113,7 @@ describe('auth (e2e)', () => {
     const a = agent();
     const t = await csrf(a);
     const res = await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', t)
       .send({ email: 'a@b.test', password: 'bien' })
       .expect(200);
@@ -126,7 +126,7 @@ describe('auth (e2e)', () => {
     for (const c of res.headers['set-cookie'] as unknown as string[])
       expect(c).toContain('HttpOnly');
 
-    const me = await a.get('/auth/me').expect(200);
+    const me = await a.get('/api/auth/me').expect(200);
     expect(me.body.user.id).toBe('user-1');
   });
 
@@ -134,28 +134,28 @@ describe('auth (e2e)', () => {
     const a = agent();
     const t = await csrf(a);
     await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', t)
       .send({ email: 'a@b.test', password: 'bien' });
-    await a.post('/auth/refresh').set('x-csrf-token', t).expect(200);
+    await a.post('/api/auth/refresh').set('x-csrf-token', t).expect(200);
     expect(provider.refresh).toHaveBeenCalledWith('refresh-token-secret');
 
     const b = agent();
     const tb = await csrf(b);
-    await b.post('/auth/refresh').set('x-csrf-token', tb).expect(401);
+    await b.post('/api/auth/refresh').set('x-csrf-token', tb).expect(401);
   });
 
   it('logout revoca en el proveedor y borra las cookies', async () => {
     const a = agent();
     const t = await csrf(a);
     await a
-      .post('/auth/login')
+      .post('/api/auth/login')
       .set('x-csrf-token', t)
       .send({ email: 'a@b.test', password: 'bien' });
-    const res = await a.post('/auth/logout').set('x-csrf-token', t).expect(204);
+    const res = await a.post('/api/auth/logout').set('x-csrf-token', t).expect(204);
     expect(provider.signOut).toHaveBeenCalledWith(session.accessToken);
     expect((res.headers['set-cookie'] as unknown as string[]).join('\n')).toMatch(/kata_at=;/);
-    await a.get('/auth/me').expect(401);
+    await a.get('/api/auth/me').expect(401);
   });
 
   it('rate limit estricto en /auth/login (429)', async () => {
@@ -166,7 +166,7 @@ describe('auth (e2e)', () => {
       codes.push(
         (
           await a
-            .post('/auth/login')
+            .post('/api/auth/login')
             .set('x-csrf-token', t)
             .send({ email: 'a@b.test', password: 'mal' })
         ).status,
