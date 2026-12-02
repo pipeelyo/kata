@@ -43,5 +43,9 @@ export const sessionInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
-export const errorMessage = (e: unknown): string =>
-  (e as HttpErrorResponse).error?.message ?? 'No hay conexión con el servidor';
+const OFFLINE = 'No hay conexión con el servidor';
+export const errorMessage = (e: unknown): string => {
+  const { status, error } = e as HttpErrorResponse;
+  // Con status 0 el «message» es el del navegador («Failed to fetch»), en inglés.
+  return status === 0 ? OFFLINE : (error?.message ?? OFFLINE);
+};

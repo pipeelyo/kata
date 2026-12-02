@@ -58,6 +58,9 @@ describe('sesión e interceptor', () => {
     await reply('/api/z', { message: 'Falló' }, 500);
     expect(await third).toBe('Falló');
     expect(errorMessage({})).toBe('No hay conexión con el servidor');
+    expect(errorMessage({ status: 0, error: new TypeError('Failed to fetch') })).toBe(
+      'No hay conexión con el servidor',
+    );
   });
 
   it('carga la sesión, la renueva si venció o la deja vacía', async () => {
