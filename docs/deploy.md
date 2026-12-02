@@ -8,6 +8,8 @@ Si la candidata falla, el tráfico nunca salió de la revisión vigente. **Las m
 
 ## Configuración única (por proyecto GCP)
 
+**Atajo:** `PROJECT=<id> ./scripts/gcp-setup.sh` hace todo lo de esta sección (idempotente, sin secretos) y `./scripts/gcp-secrets.sh staging|production` crea los secretos de cada entorno sin que pasen por el historial. Lo de abajo es el detalle manual equivalente.
+
 ```bash
 PROJECT=<id-del-proyecto>; REPO=pipeelyo/kata; POOL=github
 gcloud iam workload-identity-pools create $POOL --project $PROJECT --location global
@@ -33,6 +35,7 @@ Crea también: repositorio de Artifact Registry (Docker), los tres secretos en S
 | -------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | variable | `GCP_PROJECT_ID`, `GCP_REGION`                                                 | `us-east1`                                                                    |
 | variable | `WIF_PROVIDER`                                                                 | `projects/<n>/locations/global/workloadIdentityPools/github/providers/github` |
+| variable | `RUNTIME_SERVICE_ACCOUNT`                                                      | `kata-api-runtime@<proyecto>.iam.gserviceaccount.com`                         |
 | variable | `WIF_SERVICE_ACCOUNT`                                                          | `deployer@<proyecto>.iam.gserviceaccount.com`                                 |
 | variable | `AR_REPOSITORY`, `CLOUD_RUN_SERVICE`                                           | `kata`, `kata-api-staging`                                                    |
 | variable | `MIN_INSTANCES`, `MAX_INSTANCES`                                               | staging `0`, production `1` (max por defecto 5)                               |

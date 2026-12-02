@@ -74,6 +74,7 @@ jobs:
             --port 8080 \
             --min-instances "${{ vars.MIN_INSTANCES }}" \
             --max-instances "${{ vars.MAX_INSTANCES || '5' }}" \
+            --service-account "${{ vars.RUNTIME_SERVICE_ACCOUNT }}" \
             --allow-unauthenticated \
             --no-traffic --tag candidate \
             --set-env-vars "^@^NODE_ENV=production@CORS_ORIGINS=${{ vars.CORS_ORIGINS }}@SUPABASE_URL=${{ vars.SUPABASE_URL }}@COOKIE_SECURE=true@COOKIE_SAMESITE=${{ vars.COOKIE_SAMESITE || 'lax' }}" \
