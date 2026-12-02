@@ -8,7 +8,7 @@ Las reglas que solo viven en un documento se rompen. Con varios módulos y capas
 
 ## Decisión
 
-`dependency-cruiser` (`apps/api/.dependency-cruiser.cjs`) impone: un módulo solo importa el `index.ts` de otro; `platform` y `shared-kernel` no conocen módulos; dentro de cada módulo `domain ← application ← infrastructure/interface`, sin frameworks en dominio ni aplicación; el cliente Prisma solo en infraestructura; sin ciclos. `check-schemas` cubre las fronteras de datos (ADR-005). Ambos corren en `pnpm boundaries` y en CI, con tests que prueban que cada violación se detecta.
+`dependency-cruiser` (`backend/.dependency-cruiser.cjs`) impone: un módulo solo importa el `index.ts` de otro; `platform` y `shared-kernel` no conocen módulos; dentro de cada módulo `domain ← application ← infrastructure/interface`, sin frameworks en dominio ni aplicación; el cliente Prisma solo en infraestructura; sin ciclos. `check-schemas` cubre las fronteras de datos (ADR-005). Ambos corren en `pnpm boundaries` y en CI, con tests que prueban que cada violación se detecta.
 
 ## Consecuencias
 

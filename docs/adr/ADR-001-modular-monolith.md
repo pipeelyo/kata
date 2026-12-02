@@ -8,7 +8,7 @@ Un equipo pequeño necesita entregar rápido sin pagar el coste operativo de los
 
 ## Decisión
 
-Un único despliegue NestJS (`apps/api`) organizado en módulos de negocio aislados, más un front (`apps/web`) y paquetes compartidos (`packages/*`) en un monorepo pnpm + Turborepo. Cada módulo es una unidad que podría extraerse a futuro: solo habla con los demás por su API pública o por eventos (ver ADR-008). La base no incluye módulos de negocio; `identity` y `audit` son los únicos y existen por necesidad de la plataforma.
+Un único despliegue NestJS (`backend`) organizado en módulos de negocio aislados, más un front (`frontend`) y paquetes compartidos (`packages/*`) en un monorepo pnpm + Turborepo. Cada módulo es una unidad que podría extraerse a futuro: solo habla con los demás por su API pública o por eventos (ver ADR-008). La base no incluye módulos de negocio; `identity` y `audit` son los únicos y existen por necesidad de la plataforma.
 
 ## Consecuencias
 

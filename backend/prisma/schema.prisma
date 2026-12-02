@@ -1,0 +1,178 @@
+// Un schema de Postgres por módulo (multiSchema es GA en Prisma 7, sin previewFeatures).
+// Los IDs los genera la app (UUIDv7), no la BD.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["identity", "audit", "platform", "flights", "reservations"]
+}
+
+// ───────────── identity ─────────────
+
+enum Role {
+  ADMIN
+  USER
+
+  @@map("role")
+  @@schema("identity")
+}
+
+/// Perfil de la app. `id` es el `sub` del JWT de Supabase; sin FK a auth.users a propósito
+/// (frontera entre schemas).
+model Profile {
+  id          String   @id @db.Uuid
+  email       String   @unique
+  displayName String?  @map("display_name")
+  role        Role     @default(USER)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("profiles")
+  @@schema("identity")
+}
+
+// ───────────── audit ─────────────
+
+/// Append-only: la migración revoca UPDATE/DELETE al rol de la app y un trigger los bloquea.
+model AuditEvent {
+  id         String   @id @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  before     Json?
+  after      Json?
+  requestId  String?  @map("request_id")
+
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorId, occurredAt])
+  @@index([occurredAt])
+  @@map("events")
+  @@schema("audit")
+}
+
+// ───────────── platform ─────────────
+
+model OutboxEvent {
+  id            String    @id @db.Uuid
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id")
+  type          String
+  payload       Json
+  actorId       String?   @map("actor_id") @db.Uuid
+  requestId     String?   @map("request_id")
+  occurredAt    DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+  attempts      Int       @default(0)
+
+  // El publicador lee los pendientes en orden.
+  @@index([publishedAt, occurredAt])
+  @@map("outbox_events")
+  @@schema("platform")
+}
+
+model IdempotencyKey {
+  scope       String
+  key         String
+  requestHash String   @map("request_hash")
+  status      Int?
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([scope, key])
+  @@map("idempotency_keys")
+  @@schema("platform")
+}
+
+// ───────────── flights ─────────────
+
+enum FlightStatus {
+  SCHEDULED
+  DELAYED
+  CANCELLED
+  SOLD_OUT
+
+  @@map("flight_status")
+  @@schema("flights")
+}
+
+model Flight {
+  id          String       @id @db.Uuid
+  code        String
+  origin      String
+  destination String
+  departsAt   DateTime     @map("departs_at") @db.Timestamptz(6)
+  arrivesAt   DateTime     @map("arrives_at") @db.Timestamptz(6)
+  status      FlightStatus @default(SCHEDULED)
+  fares       Fare[]
+
+  @@index([origin, destination, departsAt])
+  @@map("flights")
+  @@schema("flights")
+}
+
+model Fare {
+  id       String  @id @db.Uuid
+  flightId String  @map("flight_id") @db.Uuid
+  cabin    String
+  amount   Decimal @db.Decimal(12, 2)
+  currency String
+  flight   Flight  @relation(fields: [flightId], references: [id])
+
+  @@index([flightId])
+  @@map("fares")
+  @@schema("flights")
+}
+
+// ───────────── reservations ─────────────
+
+enum SeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+
+  @@map("seat_status")
+  @@schema("reservations")
+}
+
+/// `flightId` referencia al vuelo por valor: sin FK entre schemas.
+model Seat {
+  id        String     @id @db.Uuid
+  flightId  String     @map("flight_id") @db.Uuid
+  label     String
+  row       Int
+  status    SeatStatus @default(AVAILABLE)
+  heldBy    String?    @map("held_by") @db.Uuid
+  heldUntil DateTime?  @map("held_until") @db.Timestamptz(6)
+  bookings  Booking[]
+
+  @@unique([flightId, label])
+  @@index([status, heldUntil])
+  @@map("seats")
+  @@schema("reservations")
+}
+
+/// Una reserva por asiento: la restricción UNIQUE de seat_id es la segunda barrera contra la doble venta.
+model Booking {
+  id             String   @id @db.Uuid
+  code           String   @unique
+  flightId       String   @map("flight_id") @db.Uuid
+  seatId         String   @unique @map("seat_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key")
+  passengerName  String   @map("passenger_name")
+  paymentRef     String   @map("payment_ref")
+  amount         Decimal  @db.Decimal(12, 2)
+  currency       String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  seat           Seat     @relation(fields: [seatId], references: [id])
+
+  @@unique([userId, idempotencyKey])
+  @@map("bookings")
+  @@schema("reservations")
+}

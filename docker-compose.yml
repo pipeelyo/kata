@@ -1,0 +1,12 @@
+# Solo la base de datos; la API y el front corren con pnpm.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres # solo local
+      POSTGRES_DB: kata
+    ports: ['127.0.0.1:54329:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d kata']
+      interval: 2s
+      retries: 30

@@ -8,11 +8,11 @@ Supabase ofrece una API de datos directa (PostgREST) y RLS, lo que permitiría q
 
 ## Decisión
 
-El front nunca usa la API de datos de Supabase: solo habla con `apps/api`. La lógica de negocio, la validación y la autorización viven en Nest. Las tablas tienen RLS activado sin políticas para `anon`/`authenticated`, y se les revoca el acceso: si alguien usara la clave pública contra PostgREST, no vería nada.
+El front nunca usa la API de datos de Supabase: solo habla con `backend`. La lógica de negocio, la validación y la autorización viven en Nest. Las tablas tienen RLS activado sin políticas para `anon`/`authenticated`, y se les revoca el acceso: si alguien usara la clave pública contra PostgREST, no vería nada.
 
 ## Consecuencias
 
-- Un único lugar donde se validan reglas y permisos; el contrato front-back es explícito (`packages/contracts`).
+- Un único lugar donde se validan reglas y permisos; el contrato front-back es explícito (`shared`).
 - Cada pantalla necesita un endpoint; se pierde la velocidad de consultar directo desde el cliente.
 - Cualquier cambio de esquema pasa por migraciones y por el backend.
 

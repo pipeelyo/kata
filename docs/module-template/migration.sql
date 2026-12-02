@@ -1,5 +1,5 @@
 -- Plantilla de migración para un módulo nuevo (`notes` como ejemplo; cambia el nombre).
--- Va en apps/api/prisma/migrations/<fecha>_<modulo>/migration.sql, después de añadir el
+-- Va en backend/prisma/migrations/<fecha>_<modulo>/migration.sql, después de añadir el
 -- modelo con @@schema("notes") y el schema a `datasource.schemas` en schema.prisma
 -- (genera el SQL base con `pnpm --filter @repo/api exec prisma migrate dev --create-only`).
 

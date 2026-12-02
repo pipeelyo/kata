@@ -18,6 +18,18 @@ jobs:
     name: Lint, tests, boundaries y build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres # base desechable de CI
+          POSTGRES_DB: kata
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    env:
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/kata
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/kata
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Habilitar pnpm (versión fijada en packageManager)
@@ -29,6 +41,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Migraciones sobre la base de CI
+        run: pnpm --filter @repo/api prisma:migrate
       - run: pnpm test
       - name: Fronteras de arquitectura (dependency-cruiser + schemas)
         run: pnpm boundaries
@@ -47,7 +61,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          file: apps/api/Dockerfile
+          file: backend/Dockerfile
           push: false
           load: true
           tags: kata-api:ci

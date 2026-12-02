@@ -8,4 +8,6 @@ coverage
 *.log
 .DS_Store
 *.tsbuildinfo
-apps/api/src/generated
+backend/src/generated
+!.env.local.example
+.angular

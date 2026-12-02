@@ -1,0 +1,47 @@
+import {
+  type Clock,
+  ConflictError,
+  type DomainEventPublisher,
+  err,
+  NotFoundError,
+  ok,
+  type UnitOfWork,
+} from '../../../shared-kernel/index.js';
+import { HOLD_TTL_MS } from '../domain/seat.js';
+import type { FlightGate, SeatRepository } from './ports.js';
+import { seatEvent } from './seat-events.js';
+
+export class HoldSeat {
+  constructor(
+    private readonly seats: SeatRepository,
+    private readonly flights: FlightGate,
+    private readonly uow: UnitOfWork,
+    private readonly events: DomainEventPublisher,
+    private readonly clock: Clock,
+  ) {}
+
+  execute(cmd: { seatId: string; userId: string }) {
+    return this.uow.run(async () => {
+      const seat = await this.seats.findById(cmd.seatId);
+      if (!seat) return err(new NotFoundError('Asiento no encontrado'));
+      const flight = await this.flights.lockForSale(seat.flightId);
+      if (!flight?.sellable) return err(new ConflictError('El vuelo no está a la venta'));
+
+      const now = this.clock.now();
+      const until = new Date(now.getTime() + HOLD_TTL_MS);
+      if (!(await this.seats.tryHold(seat.id, cmd.userId, until, now))) {
+        return err(new ConflictError('El asiento ya está bloqueado o reservado'));
+      }
+      await this.events.publish([
+        seatEvent('SeatHeld', {
+          seatId: seat.id,
+          flightId: seat.flightId,
+          actorId: cmd.userId,
+          at: now,
+          heldUntil: until,
+        }),
+      ]);
+      return ok({ seatId: seat.id, flightId: seat.flightId, heldUntil: until.toISOString() });
+    });
+  }
+}

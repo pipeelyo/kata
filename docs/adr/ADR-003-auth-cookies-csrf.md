@@ -14,7 +14,7 @@ Nest expone `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` y `/auth/
 
 - Robusto frente a robo de tokens por XSS; cambiar de proveedor de identidad toca un solo adaptador.
 - Las cookies exigen que front y API compartan sitio (mismo dominio registrable) o `SameSite=none` + Secure: condiciona el dominio.
-- El front debe pedir el token CSRF antes de escribir (ya resuelto en `apps/web`).
+- El front debe pedir el token CSRF antes de escribir (ya resuelto en `frontend`).
 
 ## Se revisa cuando
 

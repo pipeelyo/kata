@@ -1,0 +1,60 @@
+import type { SeatState } from '../domain/seat.js';
+
+export interface SeatRecord extends SeatState {
+  id: string;
+  flightId: string;
+  label: string;
+}
+
+export interface SeatRepository {
+  findById(id: string): Promise<SeatRecord | null>;
+  listByFlight(flightId: string): Promise<SeatRecord[]>;
+  /** Una sola sentencia condicional: true solo para quien gana. */
+  tryHold(seatId: string, userId: string, until: Date, now: Date): Promise<boolean>;
+  release(seatId: string, userId: string): Promise<boolean>;
+  /** Solo si el bloqueo es propio y sigue vigente. */
+  tryBook(seatId: string, userId: string, now: Date): Promise<boolean>;
+  releaseExpired(now: Date): Promise<{ id: string; flightId: string }[]>;
+}
+export const SEAT_REPOSITORY = Symbol('SEAT_REPOSITORY');
+
+export interface BookingRecord {
+  id: string;
+  code: string;
+  flightId: string;
+  seatId: string;
+  userId: string;
+  idempotencyKey: string;
+  passengerName: string;
+  paymentRef: string;
+  amount: number;
+  currency: string;
+  createdAt: Date;
+}
+export interface BookingRepository {
+  insert(booking: BookingRecord): Promise<void>;
+}
+export const BOOKING_REPOSITORY = Symbol('BOOKING_REPOSITORY');
+
+/** Lo que reservas necesita saber de un vuelo, sin conocer el módulo flights. */
+export interface FlightGate {
+  /** Bloqueo compartido sobre el vuelo hasta que termine la transacción. */
+  lockForSale(
+    flightId: string,
+  ): Promise<{ sellable: boolean; price: number; currency: string } | null>;
+}
+export const FLIGHT_GATE = Symbol('FLIGHT_GATE');
+
+/** Strategy: el pago ficticio se cambia por uno real sin tocar el caso de uso. */
+export interface PaymentGateway {
+  charge(p: {
+    token: string;
+    amount: number;
+    currency: string;
+  }): Promise<{ reference: string } | null>;
+}
+export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');
+
+export interface RandomBytes {
+  (size: number): Uint8Array;
+}

@@ -9,6 +9,9 @@
 .github
 docs
 coverage
-apps/web
-apps/api/src/generated
+frontend
+backend/src/generated
+!**/.env.local.example
+
+# La presentación se publica en GitHub Pages, nunca en la imagen.
 presentacion

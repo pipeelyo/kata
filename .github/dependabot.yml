@@ -19,7 +19,7 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: docker
-    directory: /apps/api
+    directory: /backend
     schedule:
       interval: weekly
     ignore:

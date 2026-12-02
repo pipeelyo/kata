@@ -1,0 +1,53 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { TransactionHost } from '../../../platform/database/transaction-host.js';
+import type { SeatRecord, SeatRepository } from '../application/ports.js';
+
+@Injectable()
+export class PrismaSeatRepository implements SeatRepository {
+  constructor(@Inject(TransactionHost) private readonly tx: TransactionHost) {}
+
+  findById(id: string): Promise<SeatRecord | null> {
+    return this.tx.client.seat.findUnique({ where: { id } });
+  }
+
+  listByFlight(flightId: string): Promise<SeatRecord[]> {
+    return this.tx.client.seat.findMany({
+      where: { flightId },
+      orderBy: [{ row: 'asc' }, { label: 'asc' }],
+    });
+  }
+
+  async tryHold(seatId: string, userId: string, until: Date, now: Date): Promise<boolean> {
+    const count = await this.tx.client.$executeRaw`
+      UPDATE reservations.seats
+      SET status = 'HELD', held_by = ${userId}::uuid, held_until = ${until}
+      WHERE id = ${seatId}::uuid
+        AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until <= ${now}))`;
+    return count === 1;
+  }
+
+  async release(seatId: string, userId: string): Promise<boolean> {
+    const { count } = await this.tx.client.seat.updateMany({
+      where: { id: seatId, status: 'HELD', heldBy: userId },
+      data: { status: 'AVAILABLE', heldBy: null, heldUntil: null },
+    });
+    return count === 1;
+  }
+
+  async tryBook(seatId: string, userId: string, now: Date): Promise<boolean> {
+    const count = await this.tx.client.$executeRaw`
+      UPDATE reservations.seats
+      SET status = 'BOOKED', held_until = NULL
+      WHERE id = ${seatId}::uuid AND status = 'HELD'
+        AND held_by = ${userId}::uuid AND held_until > ${now}`;
+    return count === 1;
+  }
+
+  releaseExpired(now: Date) {
+    return this.tx.client.$queryRaw<{ id: string; flightId: string }[]>`
+      UPDATE reservations.seats
+      SET status = 'AVAILABLE', held_by = NULL, held_until = NULL
+      WHERE status = 'HELD' AND held_until <= ${now}
+      RETURNING id, flight_id AS "flightId"`;
+  }
+}
