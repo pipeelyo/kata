@@ -648,7 +648,7 @@ readonly events$ = new Observable&lt;FlightEvent&gt;((sub) =&gt; {
     <li>Los eventos entre instancias viajan por <code>LISTEN/NOTIFY</code> de Postgres sobre una conexión directa o de sesión.</li>
     <li>Un solo asiento bloqueado por pasajero; la expiración la hace <code>pg_cron</code>.</li>
     <li>El boleto se ve solo en pantalla. El estado del vuelo lo cambia un administrador, también «agotado».</li>
-    <li>Dashboard para cualquier usuario con sesión; con registro público y sin recuperación de contraseña.</li>
+    <li>Búsqueda y dashboard también para visitantes sin sesión; elegir asiento exige iniciar sesión; con registro público y sin recuperación de contraseña.</li>
   </ul>
   <h3>Supuestos</h3>
   <ul>

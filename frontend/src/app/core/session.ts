@@ -14,6 +14,8 @@ export class SessionStore {
   readonly user = signal<AuthUser | null>(null);
   /** Solo decide qué se muestra: el permiso lo exige la API en cada petición. */
   readonly isAdmin = signal(false);
+  /** Adónde iba quien tuvo que iniciar sesión. */
+  returnTo?: { url: string; state?: Record<string, unknown> };
 
   /** Consulta la sesión; si el access token venció, el interceptor no renueva rutas /auth. */
   async load(): Promise<AuthUser | null> {
@@ -65,21 +67,34 @@ export class SessionStore {
     }
     this.isAdmin.set(role === 'ADMIN');
     this.user.set(user);
-    await this.router.navigateByUrl('/');
+    const { url, state } = this.returnTo ?? { url: '/' };
+    this.returnTo = undefined;
+    await this.router.navigateByUrl(url, { state });
   }
 
   async logout(): Promise<void> {
     await firstValueFrom(this.http.post(apiUrl('/auth/logout'), {}));
     this.user.set(null);
     this.isAdmin.set(false);
+    this.returnTo = undefined;
     await this.router.navigateByUrl('/login');
   }
 }
 
-export const authGuard: CanActivateFn = async () => {
+/** Páginas públicas: carga la sesión si la hay, sin exigirla. */
+export const sessionGuard: CanActivateFn = async () => {
+  const session = inject(SessionStore);
+  if (!session.user()) await session.load();
+  return true;
+};
+
+export const authGuard: CanActivateFn = async (_route, { url }) => {
   const session = inject(SessionStore);
   const router = inject(Router);
-  return session.user() || (await session.load()) ? true : router.parseUrl('/login');
+  const state = router.currentNavigation()?.extras.state;
+  if (session.user() || (await session.load())) return true;
+  session.returnTo = { url, state };
+  return router.parseUrl('/login');
 };
 
 export const adminGuard: CanActivateFn = async () => {

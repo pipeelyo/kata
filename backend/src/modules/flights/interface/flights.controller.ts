@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../platform/auth/auth.types.js';
 import { CurrentUser } from '../../../platform/auth/current-user.decorator.js';
+import { Public } from '../../../platform/auth/public.decorator.js';
 import { Roles } from '../../../platform/auth/roles.decorator.js';
 import { unwrap } from '../../../platform/http/unwrap.js';
 import { ChangeFlightStatus, SearchFlights } from '../application/use-cases.js';
@@ -13,6 +14,8 @@ export class FlightsController {
     @Inject(ChangeFlightStatus) private readonly changeStatus: ChangeFlightStatus,
   ) {}
 
+  /** Pública: quien no tiene sesión consulta el catálogo. */
+  @Public()
   @Get()
   search(@Query() query: SearchFlightsDto) {
     return this.searchFlights.execute({

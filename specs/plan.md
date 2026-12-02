@@ -45,7 +45,8 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 - **Expiración:** `pg_cron`, como dice el documento. Reemplaza el job de la API.
 - **Tablas:** se conservan las actuales; en la fase 7 se corrige el diagrama de datos.
 - **Respaldo:** refresco cada 4 s (no 5, como dice el documento) para que el desfase quede bajo 5 s.
-- **Un bloqueo por pasajero**, boleto solo en pantalla, dashboard con sesión.
+- **Un bloqueo por pasajero**, boleto solo en pantalla, dashboard con sesión (cambiado: ver abajo).
+- Sin sesión se ven la búsqueda, la ocupación y el canal en vivo (cambio del 2026-12-02). Elegir asiento, comprar y administrar exigen sesión.
 - Registro público con nombre, correo y contraseña (cambio del 2026-12-02; antes no había registro). La cuenta nueva siempre es `USER`. Sin recuperación de contraseña.
 - Pantalla «Administrar vuelos» (solo `ADMIN`) para cambiar el estado (añadida el 2026-12-02; antes solo por la API).
 - Dentro de cada vuelo, el `ADMIN` ve las sillas y libera bloqueos ajenos (`DELETE /seats/:id/admin-hold`, auditado). También puede dejar una silla libre esperando pago (`POST`, sin pasajero, 5 minutos). El 2026-12-02 se añadió la venta manual (`POST /seats/:id/admin-sale`): sin pasajero ni reserva, y el `ADMIN` puede deshacerla (`DELETE`). Las compras de pasajeros no se anulan.

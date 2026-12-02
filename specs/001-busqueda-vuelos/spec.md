@@ -17,6 +17,7 @@ actualizada sin recargar, para no elegir un vuelo que ya no se vende.
 
 ## Casos límite
 
+- Sin sesión se puede buscar; al elegir un vuelo se pide iniciar sesión y luego se llega a sus asientos.
 - No hay vuelos: se dice claramente, no es un error.
 - SSE caído: la lista se refresca cada 4 s y, al volver el canal, se pide completa.
 - El vuelo cambia justo cuando el pasajero lo elige: no puede bloquear asientos en él.

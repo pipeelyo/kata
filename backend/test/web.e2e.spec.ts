@@ -51,7 +51,7 @@ describe('front y API en el mismo origen', () => {
   });
 
   it('/api y /health siguen siendo la API, no el front', async () => {
-    await get('/api/flights').expect(401);
+    await get('/api/identity/profiles/me').expect(401);
     const missing = await get('/api/no-existe').expect(404);
     expect(missing.text).not.toContain('<app-root>');
     await get('/health').expect(200, { status: 'ok' });

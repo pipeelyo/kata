@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { settle } from '../../testing';
 import { errorMessage, sessionInterceptor } from './api';
-import { authGuard, SessionStore } from './session';
+import { authGuard, sessionGuard, SessionStore } from './session';
 
 const user = { id: 'u1', email: 'a@b.test' };
 
@@ -111,7 +111,7 @@ describe('sesión e interceptor', () => {
     });
     expect(await result).toBe(true);
     expect(session.user()).toEqual(user);
-    expect(navigate).toHaveBeenLastCalledWith('/');
+    expect(navigate).toHaveBeenLastCalledWith('/', { state: undefined });
   });
 
   it('entra, sale y protege las rutas', async () => {
@@ -123,7 +123,7 @@ describe('sesión e interceptor', () => {
     };
     const guard = () =>
       TestBed.runInInjectionContext(() =>
-        authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+        authGuard({} as ActivatedRouteSnapshot, { url: '/flights/f1' } as RouterStateSnapshot),
       ) as Promise<unknown>;
 
     const login = session.login(user.email, crypto.randomUUID());
@@ -131,7 +131,7 @@ describe('sesión e interceptor', () => {
     await reply('/api/auth/login', { user });
     await reply('/api/identity/profiles/me');
     await login;
-    expect(navigate).toHaveBeenLastCalledWith('/');
+    expect(navigate).toHaveBeenLastCalledWith('/', { state: undefined });
     expect(await guard()).toBe(true);
 
     const logout = session.logout();
@@ -146,5 +146,23 @@ describe('sesión e interceptor', () => {
     await csrf();
     await reply('/api/auth/refresh', {}, 400);
     expect(String(await denied)).toBe('/login');
+
+    // Una página pública deja pasar sin sesión.
+    const open = TestBed.runInInjectionContext(() =>
+      sessionGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    ) as Promise<unknown>;
+    await reply('/api/auth/me', {}, 401);
+    await csrf();
+    await reply('/api/auth/refresh', {}, 400);
+    expect(await open).toBe(true);
+
+    // Al entrar se vuelve a donde iba.
+    const again = session.login(user.email, crypto.randomUUID());
+    await csrf();
+    await reply('/api/auth/login', { user });
+    await reply('/api/identity/profiles/me');
+    await again;
+    expect(navigate).toHaveBeenLastCalledWith('/flights/f1', { state: undefined });
+    expect(session.returnTo).toBeUndefined();
   });
 });

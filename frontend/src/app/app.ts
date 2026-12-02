@@ -8,17 +8,18 @@ import { SessionStore } from './core/session';
   template: `
     <header class="topbar">
       <a class="brand" routerLink="/"><i aria-hidden="true">✈</i> Portal de Vuelos</a>
+      <a class="btn link" routerLink="/">Buscar vuelos</a>
+      @if (session.isAdmin()) {
+        <a class="btn link" routerLink="/admin">Administrar vuelos</a>
+      }
+      <span class="grow"></span>
       @if (session.user(); as user) {
-        <a class="btn link" routerLink="/">Buscar vuelos</a>
-        @if (session.isAdmin()) {
-          <a class="btn link" routerLink="/admin">Administrar vuelos</a>
-        }
-        <span class="grow"></span>
         <span class="muted">{{ user.email }}</span>
         <button class="btn alt" type="button" (click)="session.logout()">Salir</button>
       } @else {
-        <span class="grow"></span>
-        <span class="muted">Prototipo técnico · Reservas en tiempo real</span>
+        <a class="btn alt" routerLink="/login" (click)="session.returnTo = undefined">
+          Iniciar sesión
+        </a>
       }
     </header>
     <main><router-outlet /></main>

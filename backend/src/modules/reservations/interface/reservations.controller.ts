@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../../platform/auth/auth.types.js';
 import { CurrentUser } from '../../../platform/auth/current-user.decorator.js';
+import { Public } from '../../../platform/auth/public.decorator.js';
 import { Roles } from '../../../platform/auth/roles.decorator.js';
 import { unwrap } from '../../../platform/http/unwrap.js';
 import { AdminSale } from '../application/admin-sale.js';
@@ -39,6 +40,8 @@ export class ReservationsController {
     return this.seatMap.execute(id, user.id);
   }
 
+  /** Pública (espectador): solo conteos. */
+  @Public()
   @Get('flights/:id/occupancy')
   counts(@Param('id', ParseUUIDPipe) id: string) {
     return this.occupancy.execute(id);

@@ -2,7 +2,7 @@
 
 ## Qué y por qué
 
-Un usuario con sesión (administrador o espectador) ve cuántos asientos de un vuelo están disponibles, bloqueados y
+Un administrador o un espectador, con o sin sesión, ve cuántos asientos de un vuelo están disponibles, bloqueados y
 ocupados, y los números cambian solos. Sirve para seguir la venta sin recargar.
 
 ## Escenarios
@@ -33,4 +33,4 @@ ocupados, y los números cambian solos. Sirve para seguir la venta sin recargar.
 
 ## Aclaraciones resueltas (2 de diciembre de 2026)
 
-- Lo ve **cualquier usuario con sesión**.
+- Lo ve **cualquiera, también sin sesión** (cambio del 2026-12-02; antes exigía sesión).

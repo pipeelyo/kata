@@ -21,7 +21,7 @@ Desarrollo guiado por especificaciones: constitución → especificaciones → p
 - Boleto solo en pantalla, sin PDF.
 - 100.000 transacciones por día.
 - Un solo asiento bloqueado por pasajero, forzado por la API.
-- Dashboard visible para cualquier usuario con sesión; sin registro ni recuperación de contraseña (el Prompt 1 pedía registro). El 2026-12-02 el autor pidió añadir el registro para presentarlo, y una pantalla de administración para cambiar estados, liberar o retener sillas, y marcarlas como vendidas (venta manual reversible; la compra de un pasajero sigue siendo permanente).
+- Dashboard visible para cualquier usuario con sesión (el 2026-12-02 el autor lo abrió, junto con la búsqueda, a visitantes sin sesión); sin registro ni recuperación de contraseña (el Prompt 1 pedía registro). El 2026-12-02 el autor pidió añadir el registro para presentarlo, y una pantalla de administración para cambiar estados, liberar o retener sillas, y marcarlas como vendidas (venta manual reversible; la compra de un pasajero sigue siendo permanente).
 - Estado del vuelo cambiado por un endpoint de administrador, también «agotado».
 - Expiración con `pg_cron`, como decía el documento (el prototipo usaba un job en la API).
 - Conservar las tablas y corregir después el diagrama de datos.

@@ -1,7 +1,8 @@
 # Contrato REST
 
 Tipos en `shared/src/reservations.ts`. Sesión en cookies httpOnly; toda escritura envía
-`X-CSRF-Token` (se obtiene en `GET /auth/csrf`). Sin sesión: 401.
+`X-CSRF-Token` (se obtiene en `GET /auth/csrf`). Sin sesión: 401, salvo `GET /flights`,
+`GET /flights/:id/occupancy`, `GET /events/stream` y `/auth/*`.
 
 | Ruta                                                                                            | HU     | Entrada                                                      | Respuestas                                                                                                                                                        |
 | ----------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

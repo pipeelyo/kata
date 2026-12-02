@@ -10,6 +10,7 @@ import {
   last,
   defaultIfEmpty,
 } from 'rxjs';
+import { Public } from '../auth/public.decorator.js';
 import { RealtimeHub } from './realtime.hub.js';
 
 @Controller('events')
@@ -19,6 +20,7 @@ export class RealtimeController {
   /**
    * Un canal por vuelo. Sin flightId (lista de búsqueda) solo llegan los cambios de estado de vuelos.
    */
+  @Public() // los eventos no llevan datos del titular
   @Sse('stream')
   stream(
     @Query('flightId', new ParseUUIDPipe({ optional: true })) flightId?: string,

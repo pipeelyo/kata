@@ -43,6 +43,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('HU1 vuelos', () => {
     expect(await found('ZZC', 'ZZD', '2001-01-01')).toBe(false);
   });
 
+  it('sin sesión se ven vuelos, ocupación y el canal; las sillas no', async () => {
+    const flight = await t.db.flight.findUniqueOrThrow({ where: { id: t.flightId } });
+    const date = flight.departsAt.toISOString().slice(0, 10);
+    const anon = () => request(t.app.getHttpServer());
+    await anon().get(`/api/flights?origin=ZZC&destination=ZZD&date=${date}`).expect(200);
+    await anon().get(`/api/flights/${t.flightId}/occupancy`).expect(200);
+    await anon().get(`/api/flights/${t.flightId}/seats`).expect(401);
+
+    const { port } = t.app.getHttpServer().address() as AddressInfo;
+    const abort = new AbortController();
+    const stream = await fetch(`http://127.0.0.1:${port}/api/events/stream`, {
+      signal: abort.signal,
+    });
+    expect(stream.status).toBe(200);
+    abort.abort();
+  });
+
   it('solo ADMIN cambia el estado y el stream entrega FlightStatusChanged', async () => {
     const ana = await session('ana@local.test');
     const admin = await session('admin@local.test');
