@@ -1,15 +1,36 @@
 # Uso de IA
 
-Parte de la tabla de la sección 12 del [documento de arquitectura](https://pipeelyo.github.io/kata/), donde están los prompts.
+## 1. Herramientas utilizadas
 
-## Registro
+| Herramienta   | Modelo o versión                                     | Para qué                                                                              | Qué se aceptó                                                   |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Claude        | **[Completar: modelo]**                              | Arquitectura, diagramas y documento de diseño (antes de programar)                    | Monolito modular, SSE con refresco de respaldo, bloqueo atómico |
+| Google Stitch | **[Completar: modo o versión]**                      | Diseño de pantallas (Prompt 1)                                                        | El diseño tal como salió                                        |
+| Claude Code   | Claude Sonnet 5.5 (la mayor parte) y Claude Opus 5.5 | Base del repositorio, especificaciones, backend, front, pruebas, mediciones y ajustes | Las fases, aprobadas una a una                                  |
 
-| Herramienta   | Para qué se usó                                                  | Qué se aceptó                                                   | Qué se corrigió                                                      |
-| ------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Claude        | Arquitectura, diagramas y documento de diseño                    | Monolito modular, SSE con refresco de respaldo, bloqueo atómico | Nada antes de programar; los cambios salieron al implementar (abajo) |
-| Google Stitch | Diseño de pantallas (Prompt 1)                                   | El diseño tal como salió                                        | Nada en el diseño; al programarlo hubo diferencias (abajo)           |
-| Claude Code   | Base del repositorio: plataforma, CI/CD y despliegue (con React) | La base tal como salió                                          | Nada por parte del autor                                             |
-| Claude Code   | Especificaciones, backend, front Angular, pruebas y mediciones   | Las fases 0 a 5, aprobadas una a una                            | Decisiones del autor y errores detectados (abajo)                    |
+## 2. Prompts y casos de uso
+
+Los prompts largos completos están en la sección 12 del [documento de arquitectura](https://pipeelyo.github.io/kata/).
+
+**Diseño de la interfaz** (extracto del Prompt 1):
+
+> Actúa como diseñador UX/UI senior. Diseña la interfaz de una aplicación web de reservas de vuelos en tiempo real […] Los estados de los asientos no dependen solo del color: usa también ícono o patrón y texto alternativo.
+
+**Generación de código y pruebas** (extracto del Prompt 2):
+
+> Bloqueo temporal de asiento por 5 minutos con una sola sentencia condicional: UPDATE ... WHERE estado = libre OR (estado = bloqueado AND vencido). Si no afecta filas, responde 409. […] Una prueba de concurrencia: 20 solicitudes simultáneas sobre el mismo asiento deben dar exactamente un 200 y 19 respuestas 409.
+
+**Reglas de trabajo dadas a Claude Code:**
+
+> La fuente de verdad es el documento de arquitectura […] Una fase a la vez. Al terminar cada una, muestra un resumen de 10 líneas como máximo, haz un commit y ESPERA mi aprobación. […] Si algo del documento se contradice o falta, pregúntame; no inventes.
+
+> No agregues funciones, librerías ni capas que el documento no pida.
+
+**Pruebas y ajustes** (mensajes del autor, tal como los escribió):
+
+- «como van las pruebas unitarias necesito que queden tambein superiores al 90%»
+- «seguro el SSE es la mejor solucion no es mejor un socket?»
+- «si entonces que los usarios que no esten logueados puedan ver el menu de vuelos y que si le dan click ahi si lo mande al login para ingresar a escoger la silla»
 
 ## Cómo se trabajó
 
@@ -27,7 +48,20 @@ Desarrollo guiado por especificaciones: constitución → especificaciones → p
 - Conservar las tablas y corregir después el diagrama de datos.
 - Refrescar cada 4 s en vez de 5 s con el canal caído.
 
-## Errores de la IA y cómo se detectaron
+## 3. Refactorización y criterio propio
+
+### Detectados por el autor al probar la aplicación
+
+| Qué estaba mal o incompleto                                   | Qué pidió el autor y cómo quedó                                                                                                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Al entrar no se veía ningún vuelo                             | La búsqueda por defecto se lanza al abrir la pantalla                                                                                                   |
+| En producción, un usuario no veía el asiento que otro marcaba | Se insistió en el fallo y se cuestionó SSE; la causa era una revisión anterior que consumía el outbox, y se repartieron los eventos con `LISTEN/NOTIFY` |
+| Sin conexión aparecía «Failed to fetch», en inglés            | Mensaje en español                                                                                                                                      |
+| Cambiar estados y sillas solo se podía por comandos           | Pantalla «Administrar vuelos», con venta manual reversible                                                                                              |
+| Para ver vuelos y ocupación había que iniciar sesión          | Lectura pública; elegir asiento sigue exigiendo sesión                                                                                                  |
+| Había datos para pocas ciudades y no había registro           | Vuelos entre seis ciudades y pantalla de registro                                                                                                       |
+
+### Detectados por pruebas y revisiones de la propia IA
 
 | Error                                                                       | Cómo se detectó                      |
 | --------------------------------------------------------------------------- | ------------------------------------ |
@@ -40,6 +74,12 @@ Desarrollo guiado por especificaciones: constitución → especificaciones → p
 | La instancia no terminaba de apagarse con un canal SSE abierto              | Experimento X-2                      |
 | El mapa de asientos se desbordaba en 375 px                                 | Revisión en navegador                |
 | Una primera medición del respaldo no cortaba el canal y se descartó         | No hubo ningún refresco              |
+
+## 4. Impacto
+
+- **Tiempo con IA:** **[Completar: horas reales]**
+- **Estimado sin IA:** **[Completar: horas]**
+- **Donde más aportó:** **[Completar]**
 
 ## Diferencias entre el diseño de Stitch y lo programado
 
@@ -54,4 +94,4 @@ En [architecture.md](architecture.md#diferencias-con-el-documento). Durante el p
 
 ## Qué no se verificó
 
-La imagen Docker de la API y CI en GitHub con estos cambios, Supabase, el despliegue en Cloud Run y la carga (X-3).
+La carga en producción (X-3) y la restauración ante una caída real de Supabase.

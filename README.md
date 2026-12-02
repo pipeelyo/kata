@@ -1,15 +1,40 @@
 # kata · Reservas de vuelos en tiempo real
 
-Prototipo en monorepo: búsqueda de vuelos, bloqueo temporal de asientos, confirmación con pago ficticio y ocupación en vivo.
+Prototipo de un sistema de reservas de vuelos en tiempo real:
+
+- **Buscar vuelos** por origen, destino y fecha; estados y sillas disponibles cambian sin recargar.
+- **Bloquear un asiento** 5 minutos; los demás lo ven al instante.
+- **Confirmar** con pago ficticio y obtener un código de reserva único.
+- **Dashboard de ocupación** en vivo (disponibles, bloqueados y ocupados).
+
+Documentación detallada: [arquitectura y decisiones](docs/architecture.md) · [uso de IA](docs/ia.md) · [despliegue](docs/deploy.md) · [especificaciones](specs/README.md) · [documento de arquitectura publicado](https://pipeelyo.github.io/kata/).
+
+## Arquitectura
+
+Monolito modular hexagonal en un monorepo. El front escribe por REST y recibe los cambios por Server-Sent Events (SSE).
+
+```mermaid
+flowchart LR
+  A[Angular] -- REST con cookies httpOnly --> N[NestJS<br/>flights · reservations · identity · audit]
+  N -- SSE --> A
+  N -- SQL y outbox --> P[(Postgres<br/>un schema por módulo)]
+  P -- LISTEN/NOTIFY --> N
+  C[pg_cron] -- expira bloqueos --> P
+  N -- autenticación --> S[Supabase Auth]
+```
+
+La doble venta se evita con un `UPDATE` condicional sobre el asiento y una restricción `UNIQUE` en las reservas.
+
+## Estructura
 
 ```
 backend    NestJS, monolito modular hexagonal (flights, reservations, identity, audit)
 frontend   Angular (signals y RxJS)
 shared     DTOs y tipos de eventos (contratos REST y SSE)
 docs       architecture.md, ia.md, deploy.md y adr/
+specs      especificaciones, contratos y mediciones
+packages   configuración compartida de TypeScript y ESLint
 ```
-
-Diseño y decisiones: [docs/architecture.md](docs/architecture.md).
 
 ## Correr todo en local (sin Supabase)
 
