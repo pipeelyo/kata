@@ -299,83 +299,82 @@ UPDATE idempotency_keys SET status='done', response=$resp WHERE key=$key;</code>
 <!-- 6 PATRONES -->
 <section class="sec" id="patrones">
   <div class="eyebrow">6 · Patrones de diseño</div>
-  <h2>Patrones que se aplican en el código y para qué sirve cada uno</h2>
-  <p>Cada patrón responde a un escenario concreto de la sección 4. Se usan pocos y bien ubicados, para que en la sustentación se pueda señalar el archivo donde vive cada uno.</p>
+  <h2>Qué patrones se usaron, dónde están y por qué</h2>
+  <p>Cada fila apunta al archivo del repositorio donde vive el patrón. Las rutas del backend parten de <code>backend/src/</code>.</p>
   <h3>En el backend (NestJS)</h3>
   <div class="tblw"><table>
-    <thead><tr><th>Patrón</th><th>Dónde vive</th><th>Qué resuelve</th><th>Escenarios</th></tr></thead>
+    <thead><tr><th>Patrón</th><th>En qué parte del código</th><th>Por qué se usó</th><th>Escenarios</th></tr></thead>
     <tbody>
-      <tr><td>Hexagonal (puertos y adaptadores)</td><td><code>application/ports</code> e <code>infrastructure</code> de cada módulo</td><td>El dominio no depende de Prisma, HTTP ni SSE</td><td>M-1</td></tr>
-      <tr><td>Repository</td><td><code>SeatRepository</code>, <code>BookingRepository</code>, <code>FlightRepository</code></td><td>Un solo lugar para el acceso a datos, fácil de probar con un doble</td><td>C-1</td></tr>
-      <tr><td>State</td><td>Entidad <code>Seat</code> en el dominio: libre, bloqueado, reservado</td><td>Solo se permiten las transiciones válidas</td><td>C-1, C-2</td></tr>
-      <tr><td>Command y Query (CQRS ligero)</td><td>Comandos <code>HoldSeat</code>, <code>ReleaseSeat</code>, <code>ConfirmBooking</code>, <code>ChangeFlightStatus</code>; consultas <code>SearchFlights</code>, <code>GetSeatMap</code>, <code>GetOccupancy</code></td><td>Separa las escrituras (con reglas) de las lecturas (rápidas)</td><td>R-1, R-2</td></tr>
-      <tr><td>Unit of Work</td><td><code>UnitOfWork</code> sobre <code>prisma.$transaction</code></td><td>Cambio, evento y reserva en una sola transacción</td><td>C-4, T-1</td></tr>
-      <tr><td>Domain Event y Outbox</td><td><code>SeatHeld</code>, <code>SeatReleased</code>, <code>SeatBooked</code>, <code>FlightStatusChanged</code></td><td>El evento nace con el cambio y no se pierde</td><td>T-1, S-2</td></tr>
-      <tr><td>Observer (publicar y suscribirse)</td><td><code>EventBus</code>; <code>RealtimeHub</code> se suscribe</td><td>El stream no conoce a quien produce el evento</td><td>T-1, T-3, T-4</td></tr>
-      <tr><td>Strategy</td><td><code>PaymentGateway</code> con <code>FakePaymentGateway</code></td><td>El pago ficticio se cambia por uno real sin tocar el caso de uso</td><td>C-4</td></tr>
-      <tr><td>Factory</td><td>Función en <code>domain/booking-code.ts</code></td><td>Genera el código de reserva único</td><td>C-4</td></tr>
-      <tr><td>Result en lugar de excepciones</td><td><code>Result&lt;T, E&gt;</code> en los casos de uso</td><td>Los errores de negocio (asiento ocupado) pasan a 409 sin <code>try/catch</code> dispersos</td><td>C-1</td></tr>
-      <tr><td>Guard e Interceptor (cadena de Nest)</td><td><code>JwtAuthGuard</code>, <code>CsrfGuard</code>, <code>ValidationPipe</code> (la idempotencia vive en <code>ConfirmBooking</code>)</td><td>Seguridad y reintentos seguros fuera de la lógica de negocio</td><td>C-3, S-1</td></tr>
-      <tr><td>DTO compartido</td><td>Carpeta <code>shared/</code></td><td>Front y back usan el mismo contrato de eventos y respuestas</td><td>T-1</td></tr>
-      <tr><td>Inyección de dependencias</td><td>Tokens de puerto en los módulos de Nest</td><td>Cambiar un adaptador por un doble en las pruebas</td><td>M-1</td></tr>
+      <tr><td>Hexagonal (puertos y adaptadores)</td><td><code>modules/reservations/application/ports.ts</code><br><code>modules/reservations/infrastructure/</code></td><td>Las reglas de bloqueo y confirmación no dependen de Prisma ni de HTTP: se prueban con dobles y el pago o la sesión se cambian sin tocarlas</td><td>M-1</td></tr>
+      <tr><td>Repository</td><td><code>modules/reservations/infrastructure/prisma-seat.repository.ts</code><br><code>modules/flights/infrastructure/prisma-flight.repository.ts</code></td><td>El SQL que decide quién gana un asiento está en un solo sitio</td><td>C-1</td></tr>
+      <tr><td>Adapter entre módulos</td><td><code>composition/flight-gate.module.ts</code></td><td><code>reservations</code> necesita saber si un vuelo se vende sin importar <code>flights</code>: define el puerto <code>FlightGate</code> y la composición lo conecta</td><td>M-1</td></tr>
+      <tr><td>State</td><td><code>modules/reservations/domain/seat.ts</code></td><td>Un bloqueo vencido cuenta como libre aunque el job no lo haya limpiado; la regla se escribe una vez y la usan el mapa y la ocupación</td><td>C-1, C-2</td></tr>
+      <tr><td>Command y Query separados</td><td><code>modules/reservations/application/hold-seat.ts</code><br><code>modules/reservations/application/confirm-booking.ts</code><br><code>modules/reservations/application/queries.ts</code></td><td>Las escrituras llevan transacción, reglas y eventos; las lecturas solo consultan</td><td>R-1, R-2</td></tr>
+      <tr><td>Unit of Work</td><td><code>shared-kernel/ports.ts</code><br><code>platform/database/transaction-host.ts</code></td><td>Asiento, reserva y evento se guardan juntos o no se guarda nada; un error de negocio revierte la transacción</td><td>C-4, T-1</td></tr>
+      <tr><td>Outbox con eventos de dominio</td><td><code>modules/reservations/application/seat-events.ts</code><br><code>platform/events/outbox-event-publisher.ts</code><br><code>platform/events/outbox-poller.ts</code></td><td>Publicar después del <code>COMMIT</code> perdería el aviso si el proceso cae; así el evento nace con el cambio</td><td>T-1, S-2</td></tr>
+      <tr><td>Observer</td><td><code>platform/events/event-bus.ts</code><br><code>platform/realtime/realtime.hub.ts</code></td><td>Quien bloquea un asiento no sabe quién escucha; el canal en vivo se suscribe aparte</td><td>T-1, T-3, T-4</td></tr>
+      <tr><td>Strategy</td><td><code>modules/reservations/application/ports.ts</code> · <code>PaymentGateway</code><br><code>modules/reservations/infrastructure/adapters.ts</code></td><td>El pago es ficticio y debe poder cambiarse por uno real sin tocar la confirmación</td><td>C-4</td></tr>
+      <tr><td>Factory</td><td><code>modules/reservations/domain/booking-code.ts</code></td><td>Un solo lugar para el formato del código: legible al dictarlo y sin sesgo</td><td>C-4</td></tr>
+      <tr><td>Result en lugar de excepciones</td><td><code>shared-kernel/result.ts</code><br><code>platform/http/unwrap.ts</code></td><td>«Asiento ocupado» es un resultado esperado: se traduce a 409 en un solo punto</td><td>C-1</td></tr>
+      <tr><td>Guards (cadena de Nest)</td><td><code>platform/auth/jwt-auth.guard.ts</code><br><code>platform/auth/csrf.guard.ts</code><br><code>platform/auth/roles.guard.ts</code></td><td>Todo exige sesión salvo lo marcado como público; el rol <code>ADMIN</code> y el CSRF no se repiten en cada ruta</td><td>S-1</td></tr>
+      <tr><td>Inyección de dependencias</td><td><code>modules/reservations/reservations.module.ts</code></td><td>Los casos de uso son clases sin decoradores que reciben sus puertos; en las pruebas reciben dobles</td><td>M-1</td></tr>
+      <tr><td>DTO compartido</td><td><code>shared/src/</code></td><td>API y front compilan contra el mismo contrato: un cambio que rompa se ve al compilar</td><td>T-1</td></tr>
     </tbody>
   </table></div>
   <h3>En el frontend (Angular)</h3>
   <div class="tblw"><table>
-    <thead><tr><th>Patrón</th><th>Dónde vive</th><th>Qué resuelve</th><th>Escenarios</th></tr></thead>
+    <thead><tr><th>Patrón</th><th>En qué parte del código</th><th>Por qué se usó</th><th>Escenarios</th></tr></thead>
     <tbody>
-      <tr><td>Adapter</td><td><code>RealtimeService</code> envuelve <code>EventSource</code> en un <code>Observable</code></td><td>El resto de la app no conoce <code>EventSource</code></td><td>T-1, T-2</td></tr>
-      <tr><td>Observer (RxJS)</td><td><code>connectChannel()</code> con <code>retry</code> y espera creciente</td><td>Reconexión automática del canal</td><td>T-2</td></tr>
-      <tr><td>Strategy</td><td>Fuente de actualización: SSE o refresco cada 4 s</td><td>Cambia de fuente cuando el canal cae</td><td>T-2</td></tr>
-      <tr><td>Facade</td><td><code>SeatMapStore</code></td><td>Los componentes piden datos a un solo punto (REST y eventos)</td><td>T-1, T-3, T-4</td></tr>
-      <tr><td>Reducer con signals</td><td><code>state/apply-event.ts</code></td><td>Cada evento produce el nuevo estado del mapa o del dashboard de forma predecible</td><td>T-1, T-4</td></tr>
-      <tr><td>Contenedor y presentacional</td><td><code>SeatMapPage</code> y <code>CheckoutPanel</code></td><td>Componentes simples y fáciles de probar</td><td>T-1</td></tr>
-      <tr><td>Interceptor HTTP</td><td><code>HttpInterceptorFn</code> de credenciales y CSRF</td><td>Las cookies viajan sin que cada llamada lo repita</td><td>S-1</td></tr>
+      <tr><td>Adapter</td><td><code>frontend/src/app/core/realtime.service.ts</code></td><td>Las pantallas no conocen <code>EventSource</code>; en las pruebas se sustituye por un canal falso</td><td>T-1, T-2</td></tr>
+      <tr><td>Observer con RxJS</td><td><code>frontend/src/app/core/realtime-channel.ts</code></td><td>Reconexión con espera creciente (1 a 15 s) sin temporizadores manuales</td><td>T-2</td></tr>
+      <tr><td>Respaldo del canal</td><td><code>frontend/src/app/core/realtime-channel.ts</code></td><td>Si el SSE cae, se refresca cada 4 s; al volver se pide el estado completo</td><td>T-2</td></tr>
+      <tr><td>Facade</td><td><code>frontend/src/app/state/seat-map.store.ts</code></td><td>La pantalla de asientos habla con un solo objeto para REST, eventos y temporizador</td><td>T-1</td></tr>
+      <tr><td>Reducer con signals</td><td><code>frontend/src/app/state/apply-event.ts</code></td><td>Los eventos llegan «al menos una vez»: aplicarlos dos veces no cambia nada</td><td>T-1, T-4</td></tr>
+      <tr><td>Contenedor y presentacional</td><td><code>frontend/src/app/features/seat-map.page.ts</code><br><code>frontend/src/app/features/checkout-panel.ts</code></td><td>El formulario de pago no sabe de HTTP ni de tiempo real</td><td>T-1</td></tr>
+      <tr><td>Interceptor HTTP</td><td><code>frontend/src/app/core/api.ts</code></td><td>Credenciales, token CSRF y renovación de sesión en un solo punto</td><td>S-1</td></tr>
     </tbody>
   </table></div>
   <h3>Cómo se ve en el código</h3>
-  <p class="cap">Fragmentos ilustrativos; los nombres finales pueden cambiar al implementar.</p>
-  <h4>Puerto y adaptador del bloqueo atómico (Hexagonal y Repository)</h4>
-  <pre><code>// application/ports/seat.repository.ts  (puerto)
-export interface SeatRepository {
-  tryHold(seatId: string, userId: string, until: Date): Promise&lt;boolean&gt;;
-}
-
-// infrastructure/prisma-seat.repository.ts  (adaptador)
-async tryHold(seatId: string, userId: string, until: Date) {
-  const now = new Date();
-  const { count } = await this.prisma.seat.updateMany({
-    where: {
-      id: seatId,
-      OR: [{ status: 'available' }, { status: 'held', heldUntil: { lt: now } }],
-    },
-    data: { status: 'held', heldBy: userId, heldUntil: until },
-  });
-  return count === 1; // una sola sentencia: gana exactamente un usuario
-}</code></pre>
+  <p class="cap">Fragmentos tomados del repositorio.</p>
+  <h4>Bloqueo atómico (Repository): gana exactamente uno</h4>
+  <pre><code>// backend/src/modules/reservations/infrastructure/prisma-seat.repository.ts
+  async tryHold(seatId: string, holder: string | null, until: Date, now: Date): Promise&lt;boolean&gt; {
+    try {
+      const count = await this.tx.client.$executeRaw`
+        UPDATE reservations.seats
+        SET status = 'HELD', held_by = ${holder}::uuid, held_until = ${until}
+        WHERE id = ${seatId}::uuid
+          AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until &lt;= ${now}))`;
+      return count === 1;
+    // … (el resto convierte un cruce entre dos pasajeros en «perdió»)</code></pre>
+  <h4>Estado real de un asiento (State)</h4>
+  <pre><code>// backend/src/modules/reservations/domain/seat.ts
+export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
+  seat.status === 'HELD' &amp;&amp; (!seat.heldUntil || seat.heldUntil &lt;= now) ? 'AVAILABLE' : seat.status;</code></pre>
   <h4>Caso de uso con Result, Unit of Work y Outbox</h4>
-  <pre><code>// application/hold-seat.use-case.ts
-async execute({ seatId, userId }: HoldSeatCommand): Promise&lt;Result&lt;Hold, SeatAlreadyHeld&gt;&gt; {
-  const until = this.clock.now().plus(HOLD_TTL);
-  return this.uow.run(async () =&gt; {
-    const ok = await this.seats.tryHold(seatId, userId, until);
-    if (!ok) return Result.fail(new SeatAlreadyHeld(seatId)); // se traduce a 409
-    await this.outbox.add(new SeatHeld(seatId, until));        // misma transacción
-    return Result.ok({ seatId, until });
-  });
-}</code></pre>
-  <h4>Adapter de tiempo real con reconexión (Angular)</h4>
-  <pre><code>// core/realtime.service.ts
-readonly events$ = new Observable&lt;FlightEvent&gt;((sub) =&gt; {
-  const es = new EventSource(`/events/stream?flightId=${this.flightId}`, { withCredentials: true });
-  es.onmessage = (e) =&gt; sub.next(JSON.parse(e.data));
-  es.onerror = () =&gt; sub.error(new Error('sse'));
-  return () =&gt; es.close();
-}).pipe(
-  retry({ delay: (_err, n) =&gt; timer(Math.min(1000 * 2 ** n, 15000)) }), // espera creciente
-);
-// Mientras el canal no esté conectado, un temporizador refresca el mapa cada 4 s.</code></pre>
-  <div class="note info"><b>Lo que se deja fuera a propósito.</b> No se usan microservicios, event sourcing ni un repositorio genérico para todo: ninguno resuelve un problema de esta prueba y todos agregan código que habría que defender.</div>
+  <pre><code>// backend/src/modules/reservations/application/hold-seat.ts (dentro de uow.run)
+      if (!(await this.seats.tryHold(seat.id, holder, until, now))) {
+        return err(new ConflictError('El asiento ya está bloqueado o reservado'));
+      }
+      await this.events.publish([
+        ...released.map((s) =&gt;
+          seatEvent('SeatReleased', {
+            seatId: s.id,
+            flightId: s.flightId,
+            actorId: cmd.userId,
+            at: now,
+          }),
+        ),
+        seatEvent('SeatHeld', {
+          seatId: seat.id,
+          flightId: seat.flightId,
+          actorId: cmd.userId,
+          at: now,
+          heldUntil: until,
+        }),
+      ]);
+      return ok({ seatId: seat.id, flightId: seat.flightId, heldUntil: until.toISOString() });</code></pre>
+  <div class="note info"><b>Lo que se dejó fuera a propósito.</b> No se usan microservicios, event sourcing, un repositorio genérico, Redis ni caché: ninguno resuelve un problema de esta prueba y todos agregan código que habría que defender.</div>
 </section>
 
 <!-- 6 TACTICAS -->
@@ -661,7 +660,7 @@ readonly events$ = new Observable&lt;FlightEvent&gt;((sub) =&gt; {
   <ul>
     <li>Capacidad por encima del pico supuesto y operación en varias regiones.</li>
     <li>Más de tres instancias de la API o miles de conexiones SSE abiertas a la vez.</li>
-    <li>La latencia bajo carga (X-3).</li>
+    <li>La latencia bajo carga (X-3) en un entorno desplegado: solo se midió en local.</li>
     <li>Si el canal SSE muere sin que el navegador reciba error, la pantalla sigue en «En vivo» y no activa el respaldo.</li>
     <li>Un aviso perdido entre instancias con el canal activo no se corrige hasta reconectar o recargar.</li>
     <li>El mapa de asientos no reacciona a un cambio de estado del vuelo; la API responde 409 al intentar bloquear.</li>
@@ -670,8 +669,7 @@ readonly events$ = new Observable&lt;FlightEvent&gt;((sub) =&gt; {
   <h3>Pendientes</h3>
   <ul>
     <li>Confirmar el SLA del plan de Supabase, porque los planes bajos suelen no tenerlo.</li>
-    <li>Verificar en Supabase que la conexión de sesión permita LISTEN/NOTIFY, cuántas admite el plan y que <code>pg_cron</code> acepte intervalos en segundos.</li>
-    <li>Desplegar este prototipo en Cloud Run y medir X-2 en staging y X-3.</li>
+    <li>Repetir X-2 y X-3 en un entorno de staging desplegado.</li>
   </ul>
   <h3>Qué cambió al implementar y por qué</h3>
   <ul>
@@ -788,6 +786,77 @@ ENTREGABLES
 
 Trabaja en pasos pequeños, explica cada decisión en una línea y no agregues piezas que el enunciado no pide.</code></pre>
   </div>
+  <div class="pcard">
+    <div class="phead"><div><h3>Prompt 3 · Construir la aplicación desde el documento</h3><p class="cap">Dado a Claude Code: desarrollo guiado por especificaciones, por fases, con este documento como fuente de verdad.</p></div><button class="btn dark" data-copy="pr-sdd" type="button">Copiar</button></div>
+    <pre class="prompt" id="pr-sdd"><code>Eres un ingeniero full stack senior y vas a trabajar con desarrollo guiado por especificaciones (spec-driven development). La fuente de verdad es el documento de arquitectura publicado en https://pipeelyo.github.io/kata/ (su HTML está en este repo). Léelo completo antes de empezar, incluidas las pestañas de las vistas (Contexto, Contenedores, Componentes, Secuencias, Despliegue, Datos, Eventos y API, Desarrollo), la sección de patrones, las decisiones y supuestos, y los experimentos X-1, X-2 y X-3.
+
+Objetivo: construir el prototipo de reservas de vuelos en tiempo real (prueba técnica, una jornada) y mantener el documento de Pages actualizado con lo que se construya.
+
+REGLA DE TRABAJO
+Una fase a la vez. Al terminar cada una, muestra un resumen de 10 líneas como máximo, haz un commit y ESPERA mi aprobación. No empieces la siguiente sin ella. Si algo del documento se contradice o falta, pregúntame; no inventes.
+
+FASE 0 · PREPARACIÓN
+- Detecta cómo está desplegado hoy GitHub Pages (workflow en .github/workflows o rama gh-pages, y qué carpeta se publica). Dime qué encontraste. No lo rompas.
+- Usa GitHub Spec Kit si está disponible (specify init, comandos /speckit.*). Si no, crea a mano la misma estructura en specs/ y .specify/.
+- Estructura final del repo: backend/ (NestJS), frontend/ (Angular), shared/ (DTOs y tipos de eventos), docs/ (architecture.md e ia.md), specs/ y README.md. La documentación de Pages se queda donde está.
+
+FASE 1 · CONSTITUCIÓN (specs/constitution.md)
+Principios no negociables, tomados del documento:
+1. Un asiento tiene como máximo un titular vigente. Se garantiza en la base de datos con un UPDATE condicional atómico, no con lógica en memoria.
+2. Hexagonal: el dominio no depende de Prisma, HTTP ni SSE. Los módulos no se importan entre sí; hablan por puertos y eventos (regla de lint).
+3. Los eventos salen de un outbox escrito en la misma transacción del cambio.
+4. Idempotency-Key obligatorio en POST /bookings.
+5. Tiempo real: SSE con reconexión y refresco cada 5 s como respaldo.
+6. Pruebas primero en las reglas de concurrencia. Sin una prueba en rojo no se escribe la implementación.
+7. Alcance mínimo: lo que el documento marca como fuera de alcance no se construye (pago real, correo del boleto, microservicios, caché).
+
+FASE 2 · ESPECIFICACIONES (specs/001-... a 004-...)
+Una especificación por historia de usuario, solo con el qué y el porqué:
+- HU1 Búsqueda de vuelos con estado en vivo.
+- HU2 Bloqueo temporal de asiento (5 minutos) con evento en tiempo real.
+- HU3 Confirmación con pago ficticio, código de reserva único, estado permanente y evento global.
+- HU4 Dashboard de ocupación en vivo.
+Cada una con escenarios Dado/Cuando/Entonces, casos límite (bloqueo vencido, dos usuarios al mismo tiempo, reintento con la misma clave, SSE caído) y criterios de éxito medibles tomados de los escenarios C-1, T-1, T-2, R-1.
+Marca con [NECESITA ACLARACIÓN] lo que falte. Hay dos que ya conozco y quiero que me preguntes: (a) si el boleto será descargable en PDF; (b) si 100.000 transacciones es por día o por segundo.
+
+FASE 3 · PLAN (plan.md, data-model.md, contracts/)
+Deriva del documento, sin cambiar sus decisiones:
+- Módulos del backend: flights, reservations, identity, audit, platform.
+- Esquemas y tablas: flights, fares, seats, bookings, idempotency_keys, outbox, events, profiles.
+- Contratos: GET /flights, GET /flights/:id/seats, POST /seats/:id/hold, DELETE /seats/:id/hold, POST /bookings, GET /flights/:id/occupancy, GET /events/stream?flightId, /auth/*; eventos SeatHeld, SeatReleased, SeatBooked, FlightStatusChanged.
+- Qué cambia estado de un vuelo en el prototipo: propón endpoint de administración o script de semilla y pídeme que elija.
+- Patrones a aplicar (los de la sección 6 del documento) y dónde vive cada uno.
+- Local: docker-compose con Postgres y datos de ejemplo. Producción: Supabase, Cloud Run y Firebase Hosting, como en el documento.
+
+FASE 4 · TAREAS (tasks.md)
+Lista ordenada y con dependencias, cada tarea con su prueba. Marca con [P] las que se pueden hacer en paralelo. Orden: base del monorepo, shared, migraciones y semilla, HU2 (el núcleo), HU3, HU1, HU4, frontend, respaldo con refresco cada 5 s, pruebas X-1 y X-2, documentación.
+
+FASE 5 · IMPLEMENTACIÓN
+- Una tarea por commit, con el mensaje «T-xx: descripción».
+- TDD en backend. Prueba obligatoria X-1: 20 solicitudes simultáneas sobre el mismo asiento dan exactamente un 200 y 19 respuestas 409, y 0 asientos con más de un titular.
+- Prueba de idempotencia: misma clave y mismo pedido devuelven la misma respuesta (201); en curso, 409; pedido distinto, 422; sin encabezado, 400.
+- Prueba del respaldo: con el SSE cortado, la pantalla se actualiza en menos de 5 s.
+- Frontend en Angular con signals y RxJS, RealtimeService como adaptador de EventSource, y el diseño que yo te pase aparte (colores: fondo blanco, rojo #d71920, naranja #f7931e, azul #1f6fb5; sin logo de Davivienda).
+- Al terminar, el README debe permitir correr todo en local con un solo comando.
+
+FASE 6 · DOCUMENTOS OBLIGATORIOS
+- docs/architecture.md: resumen del diseño y decisiones, con enlace al documento de Pages.
+- docs/ia.md: cómo se usó la IA, qué se aceptó y qué se corrigió (usa la tabla del documento como borrador y pídeme los datos que falten).
+
+FASE 7 · ACTUALIZAR GITHUB PAGES
+Después de cada hito (HU2, HU3, HU1, HU4, pruebas) actualiza el documento publicado:
+- Sección 14 (Resultados): reemplaza «Sin medir» por los valores reales de las pruebas, con fecha y cómo se midió. No redondees a tu favor.
+- Sección 12: completa «Qué se aceptó» y «Qué se corrigió» con lo que realmente pasó.
+- Portada: pregúntame el nombre del autor.
+- Sección 10: si algún supuesto o límite cambió en la implementación, actualízalo y dime qué cambió y por qué.
+- Si el diseño real difiere de un diagrama, corrige el diagrama.
+Despliegue: usa el workflow de Pages que encontraste en la fase 0. Si no existe, crea .github/workflows/pages.yml (upload-pages-artifact y deploy-pages) que se ejecute en cada push a main que cambie la carpeta de la documentación. Verifica con Playwright que la página carga sin errores en consola y que las pestañas y los botones de los diagramas funcionan. Dame la URL final.
+
+REGLAS
+- No agregues funciones, librerías ni capas que el documento no pida.
+- No guardes secretos en el repositorio. Usa .env.example.
+- Si una decisión del documento resulta mala al implementarla, detente y propón el cambio con su motivo; no lo hagas en silencio.</code></pre>
+  </div>
   <h3>Registro de uso de la IA</h3>
   <p class="cap">Resumen; el detalle, con las decisiones y los errores de la IA, está en <code>docs/ia.md</code> del repositorio.</p>
   <div class="tblw"><table>
@@ -827,16 +896,17 @@ Trabaja en pasos pequeños, explica cada decisión en una línea y no agregues p
 <!-- 12 RESULTADOS -->
 <section class="sec" id="resultados">
   <div class="eyebrow">14 · Resultados</div>
-  <h2>Medido en local el 2 de diciembre de 2026</h2>
-  <p>No se midió en staging ni en Cloud Run: Apple M2, Node 24.22, Postgres 17 con <code>pg_cron</code> en Docker y dos instancias de la API sobre la misma base.</p>
+  <h2>Medido el 2 de diciembre de 2026</h2>
+  <div class="note info"><b>Aplicación desplegada:</b> <a href="https://kata-api-741064653110.us-east1.run.app" target="_blank" rel="noopener">https://kata-api-741064653110.us-east1.run.app</a>. La búsqueda y la ocupación se ven sin cuenta; para elegir asiento hay que registrarse.</div>
+  <p>Los tres experimentos se corrieron en local, no en staging: Apple M2, Node 24.22, Postgres 17 con <code>pg_cron</code> en Docker y dos instancias de la API sobre la misma base.</p>
   <div class="tblw"><table>
     <thead><tr><th>Experimento</th><th>Métrica</th><th>Meta</th><th>Resultado</th></tr></thead>
     <tbody>
       <tr><td>X-1</td><td>Asientos con más de un titular</td><td>0</td><td>0 (400 solicitudes: 20 respuestas 200 y 380 respuestas 409)</td></tr>
-      <tr><td>X-2</td><td>Propagación (p95), entre instancias distintas</td><td>≤ 1 s</td><td>315 ms hasta el cliente SSE (n = 100); 300 ms hasta la pantalla (n = 30)</td></tr>
+      <tr><td>X-2</td><td>Propagación (p95), entre instancias distintas</td><td>≤ 1 s</td><td>310 ms hasta el cliente SSE (n = 100); 300 ms hasta la pantalla (n = 30)</td></tr>
       <tr><td>X-2</td><td>Desfase máximo con SSE caído</td><td>≤ 5 s</td><td>3.983 ms (n = 30, p95 3.711 ms)</td></tr>
-      <tr><td>X-3</td><td>p95 de lecturas</td><td>≤ 150 ms</td><td>Sin medir</td></tr>
-      <tr><td>X-3</td><td>p95 de escrituras</td><td>≤ 400 ms</td><td>Sin medir</td></tr>
+      <tr><td>X-3</td><td>p95 de lecturas</td><td>≤ 150 ms</td><td>8,7 ms (6.001 lecturas a 50/s, 0 errores)</td></tr>
+      <tr><td>X-3</td><td>p95 de escrituras</td><td>≤ 400 ms</td><td>22,8 ms (1.200 escrituras a 10/s, 0 errores)</td></tr>
     </tbody>
   </table></div>
   <h3>Cómo se midió</h3>
@@ -844,6 +914,9 @@ Trabaja en pasos pequeños, explica cada decisión en una línea y no agregues p
     <li><b>X-1:</b> 20 asientos, 20 solicitudes HTTP simultáneas por asiento repartidas entre las dos instancias, con 2 usuarios. Una prueba aparte usa 20 pasajeros distintos en 10 asientos, llamando al caso de uso.</li>
     <li><b>X-2, propagación:</b> desde que sale la petición (no desde el commit) hasta recibir el evento o verlo pintado, conectado a la otra instancia.</li>
     <li><b>X-2, caída:</b> un proxy temporal cerró el SSE y rechazó los reintentos. Al restaurarlo volvió a «En vivo» en 6,6 s; tras reiniciar la instancia, unos 3 s después de que respondiera (una medición cada uno).</li>
+    <li><b>X-3:</b> k6 durante 2 minutos, 60 solicitudes por segundo repartidas entre las dos instancias: búsqueda, ocupación y mapa; bloquear, liberar y confirmar con 3 usuarios. API y base en el mismo equipo, así que no incluye latencia de red.</li>
+    <li><b>Muestra en producción</b> (solo lecturas, 3/s durante 1 minuto, 180 respuestas sin errores): p50 118 ms y p95 185 ms medidos desde el equipo del autor, con la red incluida. No equivale a X-3 y queda por encima de la meta de 150 ms vista desde el cliente.</li>
+    <li><b>Pantalla y caída del SSE:</b> las cifras de pintado y de desfase son de una medición manual anterior del mismo día; no se repitieron.</li>
     <li><b>Lista y dashboard:</b> reaccionaron sin recargar a cambios hechos en la otra instancia (observado, sin cronometrar).</li>
   </ul>
 </section>

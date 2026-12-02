@@ -7,6 +7,8 @@ Prototipo de un sistema de reservas de vuelos en tiempo real:
 - **Confirmar** con pago ficticio y obtener un código de reserva único.
 - **Dashboard de ocupación** en vivo (disponibles, bloqueados y ocupados).
 
+**Aplicación desplegada:** https://kata-api-741064653110.us-east1.run.app
+
 Documentación detallada: [arquitectura y decisiones](docs/architecture.md) · [uso de IA](docs/ia.md) · [despliegue](docs/deploy.md) · [especificaciones](specs/README.md) · [documento de arquitectura publicado](https://pipeelyo.github.io/kata/).
 
 ## Arquitectura

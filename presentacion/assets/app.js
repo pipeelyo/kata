@@ -533,11 +533,11 @@
     ['vistas','#p-des>h3,#v-tree',10,'Estructura del monorepo que pide el enunciado.']]],
   ['Patrones y decisiones',4,[
     ['patrones',c(3,4)+','+rows(5,1,7),30,'Pocos patrones y bien ubicados.\nCada uno responde a un escenario.'],
-    ['patrones',c(4)+','+rows(5,8,13),20,'Pago, código de reserva, errores e inyección de dependencias.'],
+    ['patrones',c(4)+','+rows(5,8,14),20,'Pago, código de reserva, errores e inyección de dependencias.'],
     ['patrones',c(6,7),20,'En Angular: adapter, facade y reducer con signals.'],
-    ['patrones',c(8,11),25,'Puerto y adaptador del bloqueo atómico.'],
-    ['patrones',c(12,13),20,'Caso de uso: cambio y evento en la misma transacción.'],
-    ['patrones',c(14,16),15,'Reconexión del canal.\nY lo que se deja fuera a propósito.'],
+    ['patrones',c(8,11),25,'Bloqueo atómico: una sola sentencia.'],
+    ['patrones',c(12,13),20,'Estado real del asiento: un bloqueo vencido cuenta como libre.'],
+    ['patrones',c(14,16),15,'Caso de uso: cambio y evento en la misma transacción.\nY lo que se dejó fuera.'],
     ['tacticas',rows(3,1,10),20,'Tácticas 1 a 10: concurrencia y tiempo real.'],
     ['tacticas',rows(3,11,20),20,'Tácticas 11 a 20: rendimiento, seguridad y evolución.'],
     ['tacticas',c(4,5),30,'Por qué no WebSocket, Redis ni microservicios.'],
@@ -548,14 +548,15 @@
     ['validacion',c(5),15,'X-2: propagación entre instancias y respaldo al cortar SSE.'],
     ['validacion',c(6),10,'X-3: prueba de carga con k6.'],
     ['decisiones',c(5,12),30,'Ser claro con los supuestos, límites y pendientes.'],
-    ['resultados','',20,'Medido en local: 0 dobles titulares, p95 de 300 ms y desfase máximo de 3,98 s.\nX-3 sin medir. Cerrar y abrir preguntas.']]],
+    ['resultados','',20,'Medido en local: 0 dobles titulares, p95 de 300 ms, desfase máximo de 3,98 s y p95 de 8,7 ms en lecturas.\nCerrar y abrir preguntas.']]],
   ['Apoyo para preguntas',0,[
     ['trazabilidad',c(3,4),0,'Usar si preguntan cómo se cubre cada historia.'],
     ['trazabilidad',c(5,6),0,'Usar si preguntan por un requisito de calidad.'],
     ['como-leer','',0,'Rutas de lectura del documento.'],
-    ['prompts',c(3)+','+c(6,8),0,'Registro de uso de la IA.'],
+    ['prompts',c(3)+','+c(7,9),0,'Registro de uso de la IA.'],
     ['prompts',c(4),0,'Prompt de diseño.'],
     ['prompts',c(5),0,'Prompt de construcción.'],
+    ['prompts',c(6),0,'Prompt de la aplicación, guiado por especificaciones.'],
     ['glosario','',0,'Términos, por si preguntan.']]]
   ];
   var deck=[],acc=0;

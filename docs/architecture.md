@@ -107,7 +107,7 @@ Desplegado en Cloud Run con Supabase (2026-12-02). Se comprobó que la búsqueda
 
 ## Resultados medidos
 
-En local, con dos instancias (2026-12-02): 0 asientos con más de un titular; p95 de 300 ms hasta la pantalla; desfase máximo de 3,98 s con el SSE cortado. Método y cifras en [../specs/results.md](../specs/results.md). La latencia bajo carga (X-3) no se midió.
+En local, con dos instancias (2026-12-02): 0 asientos con más de un titular; p95 de 300 ms hasta la pantalla; desfase máximo de 3,98 s con el SSE cortado. Método y cifras en [../specs/results.md](../specs/results.md). Carga (X-3), en local: p95 de 8,7 ms en lecturas y 22,8 ms en escrituras a 60 solicitudes por segundo. Aplicación desplegada: https://kata-api-741064653110.us-east1.run.app.
 
 ## Diferencias con el documento
 
@@ -130,4 +130,4 @@ En local, con dos instancias (2026-12-02): 0 asientos con más de un titular; p9
 - La búsqueda, la ocupación y el canal son públicos, con límite de peticiones por minuto pero sin tope de conexiones SSE abiertas.
 - Tras un despliegue, las conexiones SSE abiertas mantienen viva la revisión anterior de Cloud Run: conviene recargar las pestañas.
 - La lista pide el conteo de sillas de cada vuelo por separado; con mucho tráfico debería venir en la búsqueda.
-- La carga (X-3) no se midió en producción.
+- La carga (X-3) se midió en local, no en un entorno desplegado.

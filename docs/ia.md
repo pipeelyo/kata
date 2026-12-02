@@ -21,9 +21,9 @@ Los prompts largos completos están en la sección 12 del [documento de arquitec
 
 > Bloqueo temporal de asiento por 5 minutos con una sola sentencia condicional: UPDATE ... WHERE estado = libre OR (estado = bloqueado AND vencido). Si no afecta filas, responde 409. […] Una prueba de concurrencia: 20 solicitudes simultáneas sobre el mismo asiento deben dar exactamente un 200 y 19 respuestas 409.
 
-**Reglas de trabajo dadas a Claude Code:**
+**Construir la aplicación desde el documento** (Prompt 3, extracto; fases 0 a 7 con aprobación entre ellas):
 
-> La fuente de verdad es el documento de arquitectura […] Una fase a la vez. Al terminar cada una, muestra un resumen de 10 líneas como máximo, haz un commit y ESPERA mi aprobación. […] Si algo del documento se contradice o falta, pregúntame; no inventes.
+> Eres un ingeniero full stack senior y vas a trabajar con desarrollo guiado por especificaciones (spec-driven development). La fuente de verdad es el documento de arquitectura […] Una fase a la vez. Al terminar cada una, muestra un resumen de 10 líneas como máximo, haz un commit y ESPERA mi aprobación. […] Si algo del documento se contradice o falta, pregúntame; no inventes.
 
 > No agregues funciones, librerías ni capas que el documento no pida.
 
@@ -95,4 +95,4 @@ En [architecture.md](architecture.md#diferencias-con-el-documento). Durante el p
 
 ## Qué no se verificó
 
-La carga en producción (X-3) y la restauración ante una caída real de Supabase.
+La carga (X-3) en un entorno desplegado y la restauración ante una caída real de Supabase.

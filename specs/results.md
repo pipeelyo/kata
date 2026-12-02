@@ -51,4 +51,24 @@ Por HTTP participan 2 usuarios de demostración. Con 20 pasajeros distintos por 
 
 ## X-3 · Latencia bajo carga
 
-Sin medir.
+k6, 2 minutos, dos instancias locales, `DB_POOL_MAX` y `OUTBOX_POLL_MS` de `.env.local.example`.
+
+| Tipo       | Solicitudes  | p50     | p95         | p99     | Errores | Meta p95 |
+| ---------- | ------------ | ------- | ----------- | ------- | ------- | -------- |
+| Lecturas   | 6.001 (50/s) | 5,6 ms  | **8,7 ms**  | 11,4 ms | 0       | ≤ 150 ms |
+| Escrituras | 1.200 (10/s) | 11,7 ms | **22,8 ms** | 26,4 ms | 0       | ≤ 400 ms |
+
+Para repetirlo, con las dos instancias arriba y un vuelo temporal con 450 asientos libres:
+
+```bash
+k6 run -e PASS=<LOCAL_AUTH_PASSWORD> -e FLIGHT=<id> -e READ=<id de un vuelo del seed> backend/scripts/x3-carga.js
+```
+
+Sin latencia de red: API y base en el mismo equipo. **Muestra en producción** (solo lecturas, 3/s,
+60 s): 180 respuestas sin errores, p50 118 ms, p95 185 ms desde el equipo del autor, con la red
+incluida; por encima de 150 ms vista desde el cliente. No equivale a X-3.
+
+## Repetición de X-1 y X-2
+
+El 2026-12-02, con el código actual: X-1 igual (20 × `200`, 380 × `409`, 0 asientos con dos
+titulares) y X-2 A → B con p50 179 ms, p95 310 ms y máximo 329 ms (n = 100).
