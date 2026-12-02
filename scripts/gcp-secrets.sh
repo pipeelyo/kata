@@ -19,13 +19,23 @@ put() {
 echo "==> Secretos de $ENV_NAME en $PROJECT"
 openssl rand -base64 48 | tr -d '\n' | put "kata-$ENV_NAME-csrf-secret"
 
-read -rsp "SUPABASE_PUBLISHABLE_KEY de $ENV_NAME (sb_publishable_...): " v; echo
-printf %s "$v" | put "kata-$ENV_NAME-supabase-publishable-key"
+# ask <etiqueta> <prefijo esperado> : lee sin eco y rechaza lo que no tenga la forma correcta.
+ask() {
+  local v
+  while true; do
+    read -rsp "$1: " v; echo >&2
+    v="$(printf '%s' "$v" | tr -d '[:space:]')"
+    case "$v" in "$2"*) printf '%s' "$v"; return ;; esac
+    echo "  ✘ No empieza por \"$2\". Pega el valor correcto (no se muestra al escribir)." >&2
+  done
+}
 
-echo "DATABASE_URL del rol app_rw por el pooler, puerto 6543 (postgresql://app_rw.<ref>:<pass>@<host>:6543/postgres)"
-read -rsp "DATABASE_URL de $ENV_NAME: " v; echo
-printf %s "$v" | put "kata-$ENV_NAME-database-url"
-unset v
+echo "1/2 Clave publicable de Supabase (Project Settings → API Keys), empieza por sb_publishable_"
+ask "SUPABASE_PUBLISHABLE_KEY" "sb_publishable_" | put "kata-$ENV_NAME-supabase-publishable-key"
+
+echo "2/2 URL COMPLETA del pooler con el rol app_rw, puerto 6543, empieza por postgresql://"
+echo "    (no solo la contraseña): postgresql://app_rw.<ref>:<contraseña>@<host>:6543/postgres"
+ask "DATABASE_URL" "postgres" | put "kata-$ENV_NAME-database-url"
 
 cat <<OUT
 
