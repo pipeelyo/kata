@@ -12,6 +12,8 @@ export interface SeatRepository {
   /** Una sola sentencia condicional: true solo para quien gana. */
   tryHold(seatId: string, userId: string, until: Date, now: Date): Promise<boolean>;
   release(seatId: string, userId: string): Promise<boolean>;
+  /** Libera los demás bloqueos del pasajero (solo puede tener uno). */
+  releaseOthers(userId: string, keepSeatId: string): Promise<{ id: string; flightId: string }[]>;
   /** Solo si el bloqueo es propio y sigue vigente. */
   tryBook(seatId: string, userId: string, now: Date): Promise<boolean>;
   releaseExpired(now: Date): Promise<{ id: string; flightId: string }[]>;

@@ -29,10 +29,20 @@ export class HoldSeat {
 
       const now = this.clock.now();
       const until = new Date(now.getTime() + HOLD_TTL_MS);
+      // Si el nuevo no se consigue, el error revierte la transacción y conserva el anterior.
+      const released = await this.seats.releaseOthers(cmd.userId, seat.id);
       if (!(await this.seats.tryHold(seat.id, cmd.userId, until, now))) {
         return err(new ConflictError('El asiento ya está bloqueado o reservado'));
       }
       await this.events.publish([
+        ...released.map((s) =>
+          seatEvent('SeatReleased', {
+            seatId: s.id,
+            flightId: s.flightId,
+            actorId: cmd.userId,
+            at: now,
+          }),
+        ),
         seatEvent('SeatHeld', {
           seatId: seat.id,
           flightId: seat.flightId,

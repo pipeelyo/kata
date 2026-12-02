@@ -11,25 +11,22 @@ describe.skipIf(!url)('semilla (e2e con Postgres)', () => {
   it('dos veces deja lo mismo; hay vuelos en los cuatro estados y cabina 3 + 3', async () => {
     const db = new pg.Client({ connectionString: url });
     await db.connect();
+    // Solo se miran las filas de la semilla (códigos KT): otras pruebas usan la base a la vez.
+    const mine = `FROM flights.flights f WHERE f.code LIKE 'KT%'`;
     const snapshot = async () =>
       (
         await db.query(`
-          SELECT (SELECT count(*) FROM flights.flights) AS flights,
-                 (SELECT count(*) FROM flights.fares) AS fares,
-                 (SELECT count(*) FROM reservations.seats) AS seats,
-                 (SELECT count(*) FROM identity.profiles) AS profiles`)
+          SELECT (SELECT count(*) ${mine}) AS flights,
+                 (SELECT count(*) FROM reservations.seats
+                   WHERE flight_id IN (SELECT f.id ${mine})) AS seats`)
       ).rows[0];
     try {
       await db.query('BEGIN');
-      await db.query('DELETE FROM reservations.bookings');
-      await db.query('DELETE FROM reservations.seats');
-      await db.query('DELETE FROM flights.fares');
-      await db.query('DELETE FROM flights.flights');
       await db.query(seed);
       const first = await snapshot();
       await db.query(seed);
       expect(await snapshot()).toEqual(first);
-      const statuses = await db.query('SELECT DISTINCT status::text AS s FROM flights.flights');
+      const statuses = await db.query(`SELECT DISTINCT f.status::text AS s ${mine}`);
       expect(statuses.rows.map((r) => r.s).sort()).toEqual([
         'CANCELLED',
         'DELAYED',
@@ -37,8 +34,8 @@ describe.skipIf(!url)('semilla (e2e con Postgres)', () => {
         'SOLD_OUT',
       ]);
       const cabin = await db.query(
-        `SELECT flight_id FROM reservations.seats GROUP BY flight_id, row
-         HAVING string_agg(right(label, 1), '' ORDER BY label) <> 'ABCDEF'`,
+        `SELECT flight_id FROM reservations.seats WHERE flight_id IN (SELECT f.id ${mine})
+         GROUP BY flight_id, row HAVING string_agg(right(label, 1), '' ORDER BY label) <> 'ABCDEF'`,
       );
       expect(cabin.rowCount).toBe(0);
     } finally {

@@ -18,12 +18,27 @@ export class PrismaSeatRepository implements SeatRepository {
   }
 
   async tryHold(seatId: string, userId: string, until: Date, now: Date): Promise<boolean> {
-    const count = await this.tx.client.$executeRaw`
+    try {
+      const count = await this.tx.client.$executeRaw`
+        UPDATE reservations.seats
+        SET status = 'HELD', held_by = ${userId}::uuid, held_until = ${until}
+        WHERE id = ${seatId}::uuid
+          AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until <= ${now}))`;
+      return count === 1;
+    } catch (e) {
+      // El mismo pasajero pidiendo dos a la vez (índice único) o un cruce entre dos que se
+      // intercambian asientos (interbloqueo): pierde esta solicitud y la transacción se revierte.
+      if (/seats_one_hold_per_user|23505|40P01|deadlock/i.test(String(e))) return false;
+      throw e;
+    }
+  }
+
+  releaseOthers(userId: string, keepSeatId: string) {
+    return this.tx.client.$queryRaw<{ id: string; flightId: string }[]>`
       UPDATE reservations.seats
-      SET status = 'HELD', held_by = ${userId}::uuid, held_until = ${until}
-      WHERE id = ${seatId}::uuid
-        AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until <= ${now}))`;
-    return count === 1;
+      SET status = 'AVAILABLE', held_by = NULL, held_until = NULL
+      WHERE status = 'HELD' AND held_by = ${userId}::uuid AND id <> ${keepSeatId}::uuid
+      RETURNING id, flight_id AS "flightId"`;
   }
 
   async release(seatId: string, userId: string): Promise<boolean> {
