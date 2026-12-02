@@ -467,6 +467,10 @@ main {
   background: var(--high);
   color: var(--muted);
 }
+.seat[aria-pressed='true'] {
+  outline: 3px solid var(--primary);
+  outline-offset: 1px;
+}
 .seat[aria-disabled='true'] {
   cursor: not-allowed;
 }

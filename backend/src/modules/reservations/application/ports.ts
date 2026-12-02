@@ -16,6 +16,10 @@ export interface SeatRepository {
   release(seatId: string, holder: string | null): Promise<boolean>;
   /** Libera los demás bloqueos del pasajero (solo puede tener uno). */
   releaseOthers(userId: string, keepSeatId: string): Promise<{ id: string; flightId: string }[]>;
+  /** Venta manual: cualquier asiento no vendido pasa a BOOKED, sin reserva. */
+  sell(seatId: string): Promise<boolean>;
+  /** Solo deshace una venta manual: nunca un asiento que tenga reserva. */
+  unsell(seatId: string): Promise<boolean>;
   /** Solo si el bloqueo es propio y sigue vigente. */
   tryBook(seatId: string, userId: string, now: Date): Promise<boolean>;
 }

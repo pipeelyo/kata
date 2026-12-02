@@ -49,6 +49,22 @@ export class PrismaSeatRepository implements SeatRepository {
     return count === 1;
   }
 
+  async sell(seatId: string): Promise<boolean> {
+    const { count } = await this.tx.client.seat.updateMany({
+      where: { id: seatId, status: { not: 'BOOKED' } },
+      data: { status: 'BOOKED', heldBy: null, heldUntil: null },
+    });
+    return count === 1;
+  }
+
+  async unsell(seatId: string): Promise<boolean> {
+    const { count } = await this.tx.client.seat.updateMany({
+      where: { id: seatId, status: 'BOOKED', bookings: { none: {} } },
+      data: { status: 'AVAILABLE', heldBy: null },
+    });
+    return count === 1;
+  }
+
   async tryBook(seatId: string, userId: string, now: Date): Promise<boolean> {
     const count = await this.tx.client.$executeRaw`
       UPDATE reservations.seats

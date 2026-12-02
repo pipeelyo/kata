@@ -14,7 +14,8 @@ describe('sillas del vuelo (administración)', () => {
     const fixture = TestBed.createComponent(AdminSeatsPage);
     fixture.componentRef.setInput('id', 'f1');
     fixture.detectChanges();
-    const load = async (seats: ReturnType<typeof seat>[]) => {
+    type Seats = ReturnType<typeof seat>[];
+    const load = async (seats: Seats) => {
       await settle();
       http.expectOne(SEATS).flush(seats);
       await settle(fixture);
@@ -50,20 +51,24 @@ describe('sillas del vuelo (administración)', () => {
       (fixture.nativeElement as HTMLElement)
         .querySelector<HTMLButtonElement>(`[aria-label^="Asiento ${label},"]`)!
         .click();
-    // En el mapa: una libre queda esperando pago, y al pulsarla otra vez se libera.
+    // En el mapa: se pulsa la silla y se elige la acción según su estado.
+    const act = async (action: string, method: string, path: string, after: Seats) => {
+      button(fixture, action).click();
+      const req = http.expectOne(`/api/seats/s1B/${path}`);
+      expect(req.request.method).toBe(method);
+      req.flush(null);
+      await load(after);
+    };
     press('1B');
-    const hold = http.expectOne('/api/seats/s1B/admin-hold');
-    expect(hold.request.method).toBe('POST');
-    hold.flush({});
-    await load([seat('1B', { status: 'HELD', heldUntil }), seat('1C', { status: 'BOOKED' })]);
+    fixture.detectChanges();
+    await act('Marcar esperando pago', 'POST', 'admin-hold', [
+      seat('1B', { status: 'HELD', heldUntil }),
+    ]);
     expect(text(fixture)).toContain('Asiento 1B esperando pago.');
-    press('1C');
-    http.expectNone('/api/seats/s1C/admin-hold');
-    press('1B');
-    const free = http.expectOne('/api/seats/s1B/admin-hold');
-    expect(free.request.method).toBe('DELETE');
-    free.flush(null);
-    await load([seat('1B')]);
+    await act('Marcar vendida', 'POST', 'admin-sale', [seat('1B', { status: 'BOOKED' })]);
+    expect(text(fixture)).toContain('Asiento 1B vendido.');
+    await act('Desbloquear', 'DELETE', 'admin-sale', [seat('1B')]);
+    expect(text(fixture)).toContain('Asiento 1B desbloqueado.');
 
     channel.handlers.resync();
     await settle();

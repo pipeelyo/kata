@@ -17,4 +17,5 @@ foráneas ni JOINs entre esquemas (las referencias van por valor).
 ## Estados de un asiento
 
 `AVAILABLE` → `HELD` → `BOOKED`, o `HELD` → `AVAILABLE` (liberado o vencido). Un `HELD` vencido se
-trata como libre aunque aún no se haya limpiado. `BOOKED` es permanente.
+trata como libre aunque aún no se haya limpiado. `BOOKED` con reserva es permanente.
+Un `BOOKED` sin reserva es una venta manual del administrador, que puede devolverlo a `AVAILABLE`.

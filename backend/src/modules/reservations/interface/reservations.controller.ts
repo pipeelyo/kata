@@ -16,6 +16,7 @@ import type { AuthenticatedUser } from '../../../platform/auth/auth.types.js';
 import { CurrentUser } from '../../../platform/auth/current-user.decorator.js';
 import { Roles } from '../../../platform/auth/roles.decorator.js';
 import { unwrap } from '../../../platform/http/unwrap.js';
+import { AdminSale } from '../application/admin-sale.js';
 import { ConfirmBooking } from '../application/confirm-booking.js';
 import { HoldSeat } from '../application/hold-seat.js';
 import { GetOccupancy, GetSeatMap } from '../application/queries.js';
@@ -30,6 +31,7 @@ export class ReservationsController {
     @Inject(ConfirmBooking) private readonly confirm: ConfirmBooking,
     @Inject(GetSeatMap) private readonly seatMap: GetSeatMap,
     @Inject(GetOccupancy) private readonly occupancy: GetOccupancy,
+    @Inject(AdminSale) private readonly sale: AdminSale,
   ) {}
 
   @Get('flights/:id/seats')
@@ -71,7 +73,7 @@ export class ReservationsController {
     return unwrap(await this.hold.execute({ seatId, userId: user.id, forAdmin: true }));
   }
 
-  /** Libera el bloqueo de cualquier pasajero. Una reserva confirmada no se puede anular. */
+  /** Libera el bloqueo de cualquier pasajero. No deshace ventas (ver admin-sale). */
   @Roles('ADMIN')
   @HttpCode(204)
   @Delete('seats/:id/admin-hold')
@@ -80,6 +82,28 @@ export class ReservationsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     unwrap(await this.release.execute({ seatId, userId: user.id, anyHolder: true }));
+  }
+
+  /** Marca un asiento como vendido sin reserva ni pasajero. */
+  @Roles('ADMIN')
+  @HttpCode(204)
+  @Post('seats/:id/admin-sale')
+  async markSold(
+    @Param('id', ParseUUIDPipe) seatId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    unwrap(await this.sale.execute({ seatId, userId: user.id, sold: true }));
+  }
+
+  /** Desbloquea una venta manual. La compra de un pasajero es permanente (409). */
+  @Roles('ADMIN')
+  @HttpCode(204)
+  @Delete('seats/:id/admin-sale')
+  async unmarkSold(
+    @Param('id', ParseUUIDPipe) seatId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    unwrap(await this.sale.execute({ seatId, userId: user.id, sold: false }));
   }
 
   @Post('bookings')

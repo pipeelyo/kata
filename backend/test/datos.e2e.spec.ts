@@ -146,6 +146,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
     await admin.del(`/api/seats/${seat}/admin-hold`).expect(409);
     expect((await mine()).status).toBe('BOOKED');
     await t.db.seat.update({ where: { id: seat }, data: { status: 'AVAILABLE' } });
+
+    // Venta manual: sin reserva, reversible y solo para administración.
+    await agent.post(`/api/seats/${seat}/admin-sale`).set('x-csrf-token', csrf).expect(403);
+    await agent.delete(`/api/seats/${seat}/admin-sale`).set('x-csrf-token', csrf).expect(403);
+    await admin.del(`/api/seats/${seat}/admin-sale`).expect(409);
+    await admin.post(`/api/seats/${seat}/admin-hold`).expect(200);
+    await admin.post(`/api/seats/${seat}/admin-sale`).expect(204);
+    expect(await mine()).toMatchObject({ status: 'BOOKED', heldBy: null, heldUntil: null });
+    await admin.post(`/api/seats/${seat}/admin-sale`).expect(409);
+    await admin.del(`/api/seats/${seat}/admin-sale`).expect(204);
+    expect((await mine()).status).toBe('AVAILABLE');
+    await admin.post(`/api/seats/${randomUUID()}/admin-sale`).expect(404);
+
+    // La compra de un pasajero no se puede desbloquear.
+    await agent.post(`/api/seats/${seat}/hold`).set('x-csrf-token', csrf).expect(200);
+    await agent
+      .post('/api/bookings')
+      .set('x-csrf-token', csrf)
+      .set('idempotency-key', randomUUID())
+      .send({ seatId: seat, passengerName: 'Ana', paymentToken: 'tok_ok' })
+      .expect(201);
+    await admin.del(`/api/seats/${seat}/admin-sale`).expect(409);
+    expect((await mine()).status).toBe('BOOKED');
+    await t.db.booking.deleteMany({ where: { seatId: seat } });
+    await t.db.seat.update({ where: { id: seat }, data: { status: 'AVAILABLE', heldBy: null } });
   });
 
   it('auditoría: filtros, fechas y cursor', async () => {

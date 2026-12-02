@@ -10,6 +10,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../shared-kernel/index.js';
+import { AdminSale } from './application/admin-sale.js';
 import { ConfirmBooking } from './application/confirm-booking.js';
 import { HoldSeat } from './application/hold-seat.js';
 import {
@@ -46,6 +47,17 @@ const COMMON = [UNIT_OF_WORK, DOMAIN_EVENT_PUBLISHER, CLOCK];
         e: DomainEventPublisher,
         c: Clock,
       ) => new HoldSeat(s, f, u, e, c),
+    },
+    {
+      provide: AdminSale,
+      inject: [SEAT_REPOSITORY, FLIGHT_GATE, ...COMMON],
+      useFactory: (
+        s: SeatRepository,
+        f: FlightGate,
+        u: UnitOfWork,
+        e: DomainEventPublisher,
+        c: Clock,
+      ) => new AdminSale(s, f, u, e, c),
     },
     {
       provide: ReleaseSeat,

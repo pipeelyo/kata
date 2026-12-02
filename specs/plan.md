@@ -48,7 +48,7 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 - **Un bloqueo por pasajero**, boleto solo en pantalla, dashboard con sesión.
 - Registro público con nombre, correo y contraseña (cambio del 2026-12-02; antes no había registro). La cuenta nueva siempre es `USER`. Sin recuperación de contraseña.
 - Pantalla «Administrar vuelos» (solo `ADMIN`) para cambiar el estado (añadida el 2026-12-02; antes solo por la API).
-- Dentro de cada vuelo, el `ADMIN` ve las sillas y libera bloqueos ajenos (`DELETE /seats/:id/admin-hold`, auditado). También puede dejar una silla libre esperando pago (`POST`, sin pasajero, 5 minutos). No anula ventas.
+- Dentro de cada vuelo, el `ADMIN` ve las sillas y libera bloqueos ajenos (`DELETE /seats/:id/admin-hold`, auditado). También puede dejar una silla libre esperando pago (`POST`, sin pasajero, 5 minutos). El 2026-12-02 se añadió la venta manual (`POST /seats/:id/admin-sale`): sin pasajero ni reserva, y el `ADMIN` puede deshacerla (`DELETE`). Las compras de pasajeros no se anulan.
 
 ## Cambios pendientes sobre el prototipo
 

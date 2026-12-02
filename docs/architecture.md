@@ -31,6 +31,7 @@ Cada módulo: `domain ← application ← infrastructure / interface`. Los módu
 - **Un bloqueo por pasajero:** al tomar otro asiento se libera el anterior en la misma transacción; un índice único parcial lo fuerza en la base.
 - **Confirmación:** una transacción: clave de idempotencia → vuelo `FOR SHARE` → asiento `HELD` propio y vigente → pago → reserva → eventos.
 - **Liberación por administración:** `DELETE /seats/:id/admin-hold`, solo `ADMIN`; libera un bloqueo temporal de cualquiera, nunca una reserva confirmada. Con `POST` retiene una silla libre 5 minutos, sin pasajero.
+- **Venta manual:** `POST /seats/:id/admin-sale` deja la silla vendida sin reserva; `DELETE` la desbloquea solo si no tiene reserva. Reutiliza `SeatBooked` y `SeatReleased`.
 - **Cambio de estado del vuelo:** `PATCH` solo de `ADMIN` (desde la pantalla «Administrar vuelos»), con `FOR UPDATE`: espera a las confirmaciones en curso.
 - **Idempotencia (`Idempotency-Key`):** sin clave, 400; mismo pedido terminado, la respuesta guardada; en curso, 409; pedido distinto, 422. Un job horario borra las de más de 24 h. Los errores no se guardan: un reintento tras un 409 se vuelve a evaluar.
 - **Doble venta:** segunda barrera con `UNIQUE(seat_id)` en reservas.
