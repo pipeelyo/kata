@@ -28,7 +28,7 @@ sus datos. Los demás lo ven ocupado de inmediato. Es lo que impide la doble res
 - Reintento del mismo bloqueo por su titular: el asiento sigue siendo suyo o se rechaza, nunca pasa a
   otro.
 - Vuelo cancelado o cerrado: no se puede bloquear.
-- SSE caído: reconexión con espera creciente y refresco cada 5 s; al volver, mapa completo.
+- SSE caído: reconexión con espera creciente y refresco cada 4 s; al volver, mapa completo.
 
 ## Criterios de éxito
 

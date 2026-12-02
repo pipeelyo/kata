@@ -75,7 +75,6 @@ paralelo con las otras `[P]` del mismo bloque.
 
 - **Pages por hito:** tras HU2, HU3, HU1, HU4 y las pruebas se actualiza `presentacion/`. Publicar
   exige llevar el cambio a `main`; se pide autorización cada vez.
-- **T-21:** con un intervalo exacto de 5 s, la latencia puede empujar el desfase por encima de 5 s. Si
-  la medición lo confirma, se detiene la tarea y se propone el cambio.
+- **T-21:** con 5 s exactos el desfase podía pasar de 5 s; se aprobó refrescar cada 4 s.
 - **T-23:** el documento pide X-2 en staging. Si no hay staging, se mide en local y se dice así.
 - **X-3** (carga con k6 contra staging) no está en el alcance pedido; la sección 14 lo deja «Sin medir».

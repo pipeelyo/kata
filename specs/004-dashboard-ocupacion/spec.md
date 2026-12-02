@@ -19,7 +19,7 @@ ocupados, y los números cambian solos. Sirve para seguir la venta sin recargar.
 ## Casos límite
 
 - Bloqueo vencido y aún sin limpiar: cuenta como disponible.
-- SSE caído: refresco cada 5 s y, al volver, conteos completos del servidor.
+- SSE caído: refresco cada 4 s y, al volver, conteos completos del servidor.
 - Eventos perdidos o repetidos: los conteos terminan coincidiendo con el servidor.
 
 ## Criterios de éxito
