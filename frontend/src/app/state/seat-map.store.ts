@@ -5,6 +5,7 @@ import { firstValueFrom, Subscription } from 'rxjs';
 import { apiUrl, errorMessage } from '../core/api';
 import { ConnectionState, RealtimeService } from '../core/realtime.service';
 import { applySeatEvent } from './apply-event';
+import { Attempt, nextAttempt } from './idempotency';
 
 /** Facade: el componente pide datos y acciones a un solo punto (REST + eventos). */
 @Injectable()
@@ -14,13 +15,15 @@ export class SeatMapStore implements OnDestroy {
   private sub?: Subscription;
   private flightId = '';
   /** Clave de idempotencia: se reutiliza al reintentar el MISMO pedido. */
-  private attempt = { body: '', key: '' };
+  private attempt: Attempt = { body: '', key: '' };
 
   readonly seats = signal<Seat[]>([]);
   readonly connection = signal<ConnectionState>('reconnecting');
   readonly message = signal('');
   readonly booking = signal<Booking | null>(null);
   readonly busy = signal(false);
+  /** La confirmación falló y el asiento ya no es mío (vencido o tomado). */
+  readonly conflict = signal(false);
   readonly mine = computed(() => this.seats().find((s) => s.heldByMe) ?? null);
 
   open(flightId: string): void {
@@ -60,20 +63,20 @@ export class SeatMapStore implements OnDestroy {
 
   async select(seat: Seat): Promise<void> {
     if (this.busy() || seat.status !== 'AVAILABLE') return;
+    this.conflict.set(false);
     await this.run(async () => {
-      const previous = this.mine();
       const hold = await firstValueFrom(this.http.post<Hold>(apiUrl(`/seats/${seat.id}/hold`), {}));
       this.booking.set(null);
+      // La API libera el anterior en la misma operación: aquí solo se refleja.
       this.seats.update((list) =>
-        list.map((s) =>
-          s.id === seat.id
-            ? { ...s, status: 'HELD', heldByMe: true, heldUntil: hold.heldUntil }
-            : s,
-        ),
+        list.map((s) => {
+          if (s.id === seat.id) {
+            return { ...s, status: 'HELD', heldByMe: true, heldUntil: hold.heldUntil };
+          }
+          return s.heldByMe ? { ...s, status: 'AVAILABLE', heldByMe: false, heldUntil: null } : s;
+        }),
       );
       this.message.set(`Asiento ${seat.label} bloqueado para ti por 5 minutos.`);
-      // Un solo bloqueo por persona en esta pantalla: se libera el anterior.
-      if (previous) await this.release(previous.id);
     });
   }
 
@@ -83,8 +86,8 @@ export class SeatMapStore implements OnDestroy {
   }
 
   async confirm(request: BookingRequest): Promise<void> {
-    const body = JSON.stringify(request);
-    if (this.attempt.body !== body) this.attempt = { body, key: crypto.randomUUID() };
+    this.attempt = nextAttempt(this.attempt, JSON.stringify(request), () => crypto.randomUUID());
+    this.conflict.set(false);
     await this.run(async () => {
       this.booking.set(
         await firstValueFrom(
@@ -96,6 +99,7 @@ export class SeatMapStore implements OnDestroy {
       this.message.set('Reserva confirmada.');
       await this.load();
     });
+    if (!this.booking() && !this.mine()) this.conflict.set(true);
   }
 
   private async run(work: () => Promise<void>): Promise<void> {
