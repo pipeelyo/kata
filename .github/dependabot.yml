@@ -22,3 +22,8 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+    ignore:
+      # Node se sube a mano junto con .nvmrc y engines, y solo a versiones LTS (pares).
+      # Node 25 ya no trae corepack y rompió el build de la imagen.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']

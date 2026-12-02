@@ -27,6 +27,10 @@ Roles del service account `deployer`: `run.admin`, `artifactregistry.writer`, `i
 
 Crea también: repositorio de Artifact Registry (Docker), los tres secretos en Secret Manager (`DATABASE_URL` de `app_rw` por el pooler 6543, `SUPABASE_PUBLISHABLE_KEY`, `CSRF_SECRET` ≥ 32 caracteres) y el sitio de Firebase Hosting.
 
+## Activar el deploy
+
+El workflow está apagado por defecto. Cuando GCP y los Environments estén configurados, crea la variable de **repositorio** `DEPLOY_ENABLED=true` (Settings → Secrets and variables → Actions → Variables).
+
 ## GitHub Environments (`staging` y `production`)
 
 `production`: activa **Required reviewers**. Sin claves JSON: la autenticación es por Workload Identity Federation.

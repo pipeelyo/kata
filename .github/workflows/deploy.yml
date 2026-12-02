@@ -19,7 +19,8 @@ permissions:
 
 jobs:
   staging:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Apagado hasta configurar GCP: define la variable de repositorio DEPLOY_ENABLED=true (docs/deploy.md).
+    if: vars.DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: staging
