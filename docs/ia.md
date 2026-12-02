@@ -2,11 +2,12 @@
 
 ## 1. Herramientas utilizadas
 
-| Herramienta   | Modelo o versión                                     | Para qué                                                                              | Qué se aceptó                                                   |
-| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Claude        | **[Completar: modelo]**                              | Arquitectura, diagramas y documento de diseño (antes de programar)                    | Monolito modular, SSE con refresco de respaldo, bloqueo atómico |
-| Google Stitch | **[Completar: modo o versión]**                      | Diseño de pantallas (Prompt 1)                                                        | El diseño tal como salió                                        |
-| Claude Code   | Claude Sonnet 5.5 (la mayor parte) y Claude Opus 5.5 | Base del repositorio, especificaciones, backend, front, pruebas, mediciones y ajustes | Las fases, aprobadas una a una                                  |
+La arquitectura y el diseño de cómo debía funcionar la aplicación los definió el autor, sin IA.
+
+| Herramienta   | Modelo o versión                                     | Para qué                                                                              | Qué se aceptó                  |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------ |
+| Google Stitch | Versión no registrada                                | Diseño inicial de las pantallas (Prompt 1)                                            | El diseño tal como salió       |
+| Claude Code   | Claude Sonnet 5.5 (la mayor parte) y Claude Opus 5.5 | Base del repositorio, especificaciones, backend, front, pruebas, mediciones y ajustes | Las fases, aprobadas una a una |
 
 ## 2. Prompts y casos de uso
 
@@ -77,9 +78,9 @@ Desarrollo guiado por especificaciones: constitución → especificaciones → p
 
 ## 4. Impacto
 
-- **Tiempo con IA:** **[Completar: horas reales]**
-- **Estimado sin IA:** **[Completar: horas]**
-- **Donde más aportó:** **[Completar]**
+- **Tiempo con IA:** una noche y un día.
+- **Estimado por el autor haciéndolo solo:** unos 5 días.
+- **Donde más aportó:** en el desarrollo (la implementación). La arquitectura y el diseño de la aplicación fueron del autor.
 
 ## Diferencias entre el diseño de Stitch y lo programado
 
