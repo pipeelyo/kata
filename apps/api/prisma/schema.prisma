@@ -1,0 +1,90 @@
+// Un schema de Postgres por módulo (multiSchema es GA en Prisma 7, sin previewFeatures).
+// Los IDs los genera la app (UUIDv7), no la BD.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["identity", "audit", "platform"]
+}
+
+// ───────────── identity ─────────────
+
+enum Role {
+  ADMIN
+  USER
+
+  @@map("role")
+  @@schema("identity")
+}
+
+/// Perfil de la app. `id` es el `sub` del JWT de Supabase; sin FK a auth.users a propósito
+/// (frontera entre schemas).
+model Profile {
+  id          String   @id @db.Uuid
+  email       String   @unique
+  displayName String?  @map("display_name")
+  role        Role     @default(USER)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("profiles")
+  @@schema("identity")
+}
+
+// ───────────── audit ─────────────
+
+/// Append-only: la migración revoca UPDATE/DELETE al rol de la app y un trigger los bloquea.
+model AuditEvent {
+  id         String   @id @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  before     Json?
+  after      Json?
+  requestId  String?  @map("request_id")
+
+  @@index([entityType, entityId, occurredAt])
+  @@index([actorId, occurredAt])
+  @@index([occurredAt])
+  @@map("events")
+  @@schema("audit")
+}
+
+// ───────────── platform ─────────────
+
+model OutboxEvent {
+  id            String    @id @db.Uuid
+  aggregateType String    @map("aggregate_type")
+  aggregateId   String    @map("aggregate_id")
+  type          String
+  payload       Json
+  actorId       String?   @map("actor_id") @db.Uuid
+  requestId     String?   @map("request_id")
+  occurredAt    DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(6)
+  attempts      Int       @default(0)
+
+  // El publicador lee los pendientes en orden.
+  @@index([publishedAt, occurredAt])
+  @@map("outbox_events")
+  @@schema("platform")
+}
+
+model IdempotencyKey {
+  scope       String
+  key         String
+  requestHash String   @map("request_hash")
+  status      Int?
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([scope, key])
+  @@map("idempotency_keys")
+  @@schema("platform")
+}

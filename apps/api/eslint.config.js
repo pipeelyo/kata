@@ -1,2 +1,2 @@
 import base from '@repo/eslint-config';
-export default base;
+export default [...base, { ignores: ['src/generated/**'] }];

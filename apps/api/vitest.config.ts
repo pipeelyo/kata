@@ -5,7 +5,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
-    env: { NODE_ENV: 'test', CORS_ORIGINS: 'http://allowed.test' },
+    env: {
+      NODE_ENV: 'test',
+      CORS_ORIGINS: 'http://allowed.test',
+      DATABASE_URL: 'postgresql://u:p@localhost:6543/db',
+    },
   },
   plugins: [swc.vite({ module: { type: 'es6' } })],
 });

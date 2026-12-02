@@ -14,6 +14,10 @@ const schema = z.object({
         .filter(Boolean),
     ),
   RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(300),
+  // Supavisor (pooler, modo transaction), con el rol app_rw. Nunca la conexión directa.
+  DATABASE_URL: z.string().startsWith('postgres'),
+  // Conexiones máximas de esta instancia; bajo, porque Supavisor ya agrupa.
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
 });
 
 export type Env = z.infer<typeof schema>;
