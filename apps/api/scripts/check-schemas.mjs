@@ -66,6 +66,8 @@ export function checkSchemas({ srcDir, prismaFile, migrationsDir }) {
 
   // 3) código de cada módulo
   const modulesDir = join(srcDir, 'modules');
+  // Los schemas salen de schema.prisma: un módulo nuevo queda cubierto sin tocar este script.
+  const schemas = new Set(['platform', ...Object.values(models).map((m) => m.schema)]);
   for (const file of walk(modulesDir).filter(
     (f) => f.endsWith('.ts') && !/\.(spec|fake)\.ts$/.test(f),
   )) {
@@ -75,7 +77,7 @@ export function checkSchemas({ srcDir, prismaFile, migrationsDir }) {
 
     for (const m of src.matchAll(/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+"?(\w+)"?\."?\w+/gi)) {
       const schema = m[1].toLowerCase();
-      if (['identity', 'audit', 'platform'].includes(schema) && schema !== mod) {
+      if (schemas.has(schema) && schema !== mod) {
         violations.push(`${where}: SQL de "${mod}" usa el schema "${schema}"`);
       }
     }

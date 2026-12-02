@@ -18,4 +18,4 @@ Las reglas que solo viven en un documento se rompen. Con varios módulos y capas
 
 ## Se revisa cuando
 
-Cambie la estructura de módulos/capas, o se añada un módulo con un schema nuevo (hay que registrarlo en el script).
+Cambie la estructura de módulos/capas.
