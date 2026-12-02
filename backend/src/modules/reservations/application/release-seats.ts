@@ -37,26 +37,3 @@ export class ReleaseSeat {
     });
   }
 }
-
-/** Lo ejecuta un job: libera bloqueos vencidos y avisa por el outbox. */
-export class ExpireHolds {
-  constructor(
-    private readonly seats: SeatRepository,
-    private readonly uow: UnitOfWork,
-    private readonly events: DomainEventPublisher,
-    private readonly clock: Clock,
-  ) {}
-
-  execute() {
-    return this.uow.run(async () => {
-      const at = this.clock.now();
-      const released = await this.seats.releaseExpired(at);
-      await this.events.publish(
-        released.map((s) =>
-          seatEvent('SeatReleased', { seatId: s.id, flightId: s.flightId, actorId: null, at }),
-        ),
-      );
-      return ok(released.length);
-    });
-  }
-}

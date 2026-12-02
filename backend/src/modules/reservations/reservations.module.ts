@@ -23,9 +23,8 @@ import {
   type SeatRepository,
 } from './application/ports.js';
 import { GetOccupancy, GetSeatMap } from './application/queries.js';
-import { ExpireHolds, ReleaseSeat } from './application/release-seats.js';
+import { ReleaseSeat } from './application/release-seats.js';
 import { FakePaymentGateway, PrismaBookingRepository } from './infrastructure/adapters.js';
-import { HoldExpiryJob } from './infrastructure/hold-expiry.job.js';
 import { PrismaSeatRepository } from './infrastructure/prisma-seat.repository.js';
 import { ReservationsController } from './interface/reservations.controller.js';
 
@@ -53,12 +52,6 @@ const COMMON = [UNIT_OF_WORK, DOMAIN_EVENT_PUBLISHER, CLOCK];
       inject: [SEAT_REPOSITORY, ...COMMON],
       useFactory: (s: SeatRepository, u: UnitOfWork, e: DomainEventPublisher, c: Clock) =>
         new ReleaseSeat(s, u, e, c),
-    },
-    {
-      provide: ExpireHolds,
-      inject: [SEAT_REPOSITORY, ...COMMON],
-      useFactory: (s: SeatRepository, u: UnitOfWork, e: DomainEventPublisher, c: Clock) =>
-        new ExpireHolds(s, u, e, c),
     },
     {
       provide: ConfirmBooking,
@@ -91,7 +84,6 @@ const COMMON = [UNIT_OF_WORK, DOMAIN_EVENT_PUBLISHER, CLOCK];
       inject: [SEAT_REPOSITORY, CLOCK],
       useFactory: (s: SeatRepository, c: Clock) => new GetOccupancy(s, c),
     },
-    HoldExpiryJob,
   ],
 })
 export class ReservationsModule {}

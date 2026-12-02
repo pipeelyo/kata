@@ -57,12 +57,4 @@ export class PrismaSeatRepository implements SeatRepository {
         AND held_by = ${userId}::uuid AND held_until > ${now}`;
     return count === 1;
   }
-
-  releaseExpired(now: Date) {
-    return this.tx.client.$queryRaw<{ id: string; flightId: string }[]>`
-      UPDATE reservations.seats
-      SET status = 'AVAILABLE', held_by = NULL, held_until = NULL
-      WHERE status = 'HELD' AND held_until <= ${now}
-      RETURNING id, flight_id AS "flightId"`;
-  }
 }

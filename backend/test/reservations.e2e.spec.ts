@@ -93,23 +93,28 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     await ana.post('/bookings').send(body(seats[1])).expect(400);
   });
 
-  it('no confirma un bloqueo ajeno ni vencido; el job lo libera', async () => {
-    const ana = await login('ana@local.test');
-    const beto = await login('beto@local.test');
-    await ana.post(`/seats/${seats[2]}/hold`).expect(200);
-    const book = (u: typeof ana) =>
-      u.post('/bookings').set('idempotency-key', randomUUID()).send(body(seats[2]));
-    await book(beto).expect(409);
-    await db.seat.update({ where: { id: seats[2] }, data: { heldUntil: new Date(0) } });
-    await book(ana).expect(409);
-    const { ExpireHolds } =
-      await import('../src/modules/reservations/application/release-seats.js');
-    await app.get(ExpireHolds).execute();
-    expect((await db.seat.findUniqueOrThrow({ where: { id: seats[2] } })).status).toBe('AVAILABLE');
-    const occ = await ana.agent.get(`/flights/${flightId}/occupancy`).expect(200);
-    expect(occ.body).toMatchObject({ booked: 1 });
-    expect(occ.body.available + occ.body.held).toBe(2);
-  });
+  it(
+    'no confirma un bloqueo ajeno ni vencido; pg_cron lo libera',
+    { timeout: 20_000 },
+    async () => {
+      const ana = await login('ana@local.test');
+      const beto = await login('beto@local.test');
+      await ana.post(`/seats/${seats[2]}/hold`).expect(200);
+      const book = (u: typeof ana) =>
+        u.post('/bookings').set('idempotency-key', randomUUID()).send(body(seats[2]));
+      await book(beto).expect(409);
+      await db.seat.update({ where: { id: seats[2] }, data: { heldUntil: new Date(0) } });
+      await book(ana).expect(409);
+      await expect
+        .poll(async () => (await db.seat.findUniqueOrThrow({ where: { id: seats[2] } })).status, {
+          timeout: 10_000,
+        })
+        .toBe('AVAILABLE');
+      const occ = await ana.agent.get(`/flights/${flightId}/occupancy`).expect(200);
+      expect(occ.body).toMatchObject({ booked: 1 });
+      expect(occ.body.available + occ.body.held).toBe(2);
+    },
+  );
 
   it('vuelo cancelado (solo ADMIN): ya no se puede bloquear', async () => {
     const admin = await login('admin@local.test');

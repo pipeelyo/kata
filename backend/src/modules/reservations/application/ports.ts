@@ -16,7 +16,6 @@ export interface SeatRepository {
   releaseOthers(userId: string, keepSeatId: string): Promise<{ id: string; flightId: string }[]>;
   /** Solo si el bloqueo es propio y sigue vigente. */
   tryBook(seatId: string, userId: string, now: Date): Promise<boolean>;
-  releaseExpired(now: Date): Promise<{ id: string; flightId: string }[]>;
 }
 export const SEAT_REPOSITORY = Symbol('SEAT_REPOSITORY');
 

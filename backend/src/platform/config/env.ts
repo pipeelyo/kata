@@ -30,8 +30,6 @@ const schema = z
     CSRF_SECRET: z.string().min(32),
     COOKIE_SECURE: z.stringbool().default(true),
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
-    // Reservas: cada cuánto se liberan los bloqueos vencidos (0 = apagado).
-    EXPIRE_POLL_MS: z.coerce.number().int().min(0).default(5000),
     // Conexión de sesión (no transaction) para LISTEN/NOTIFY entre instancias. Sin ella, los
     // eventos en vivo solo llegan a los clientes de la propia instancia.
     LISTEN_DATABASE_URL: z.string().startsWith('postgres').optional(),

@@ -14,7 +14,6 @@ export default defineConfig({
       CSRF_SECRET: 'test-secret-test-secret-test-secret-123',
       COOKIE_SECURE: 'false',
       OUTBOX_POLL_MS: '0',
-      EXPIRE_POLL_MS: '0',
       ENV_FILE: 'test/no-existe.env',
     },
   },
