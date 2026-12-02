@@ -36,6 +36,8 @@ jobs:
       - run: pnpm typecheck
       - name: Migraciones sobre la base de CI
         run: pnpm --filter @repo/api prisma:migrate
+      - name: Datos de demostración (las pruebas e2e inician sesión con ellos)
+        run: pnpm --filter @repo/api exec prisma db execute --file prisma/seed.sql
       - run: pnpm test
       - name: Fronteras de arquitectura (dependency-cruiser + schemas)
         run: pnpm boundaries
