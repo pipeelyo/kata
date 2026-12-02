@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { FlightSummary } from '@repo/contracts';
+import { FlightSummary, Occupancy } from '@repo/contracts';
 import { firstValueFrom } from 'rxjs';
 import { apiUrl, errorMessage } from '../core/api';
 import { ConnectionState, RealtimeService } from '../core/realtime.service';
@@ -84,6 +84,11 @@ import { CITY, duration, money, STATUS } from '../ui/format';
               } @else {
                 <div class="price num">
                   <small>Tarifa desde</small>{{ money(f.price, f.currency) }}
+                  @if (available()[f.id]; as n) {
+                    <small>{{ n === 1 ? 'Queda 1 silla' : 'Quedan ' + n + ' sillas' }}</small>
+                  } @else if (available()[f.id] === 0) {
+                    <small>No quedan sillas libres</small>
+                  }
                 </div>
                 <a class="btn" [routerLink]="['/flights', f.id]" [state]="{ flight: f }">
                   Elegir vuelo
@@ -118,13 +123,20 @@ export class FlightsPage implements OnDestroy {
   protected destination = 'MDE';
   protected date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   protected readonly flights = signal<FlightSummary[]>([]);
+  protected readonly available = signal<Record<string, number>>({});
   protected readonly searched = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly connection = signal<ConnectionState>('reconnecting');
 
   private readonly sub = inject(RealtimeService).connect(null, {
-    event: (e) => this.flights.update((f) => applyFlightEvent(f, e)),
+    event: (e) => {
+      this.flights.update((f) => applyFlightEvent(f, e));
+      // Se vuelve a pedir el conteo (como el dashboard): un evento repetido no lo desvía.
+      if (e.type !== 'FlightStatusChanged' && this.flights().some((f) => f.id === e.flightId)) {
+        void this.count(e.flightId);
+      }
+    },
     resync: () => {
       if (this.searched()) void this.fetch();
     },
@@ -157,8 +169,20 @@ export class FlightsPage implements OnDestroy {
       );
       this.searched.set(true);
       this.error.set('');
+      for (const f of this.flights()) void this.count(f.id);
     } catch (e) {
       this.error.set(errorMessage(e));
+    }
+  }
+
+  /** Dato complementario: si falla, la tarjeta se muestra sin él. */
+  private async count(id: string): Promise<void> {
+    try {
+      const url = apiUrl(`/flights/${id}/occupancy`);
+      const { available } = await firstValueFrom(this.http.get<Occupancy>(url));
+      this.available.update((all) => ({ ...all, [id]: available }));
+    } catch {
+      this.available.update(({ [id]: _, ...rest }) => rest);
     }
   }
 }

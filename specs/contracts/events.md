@@ -1,7 +1,7 @@
 # Eventos del stream (SSE)
 
 `GET /events/stream?flightId=…` entrega los eventos de ese vuelo. Sin `flightId` (lista de búsqueda)
-solo llega `FlightStatusChanged`. Hay un latido `ping` cada 25 s. Ningún evento dice quién tiene el
+llegan los de todos los vuelos: la lista actualiza el estado y las sillas disponibles. Hay un latido `ping` cada 25 s. Ningún evento dice quién tiene el
 asiento.
 
 | `type`                | Cuándo                                | Campos                            |

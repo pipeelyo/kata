@@ -57,6 +57,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('HU1 vuelos', () => {
       signal: abort.signal,
     });
     expect(stream.status).toBe(200);
+    // El canal de la lista trae también los eventos de sillas, para las cantidades.
+    const ana = await session('ana@local.test');
+    const hold = () => ana.agent.post(`/api/seats/${t.seats[0]}/hold`);
+    await hold().set('x-csrf-token', ana.csrf).expect(200);
+    const poller = t.app.get(OutboxPoller);
+    while ((await poller.drainOnce()) > 0);
+    const reader = stream.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let received = '';
+    while (!received.includes(t.seats[0]!)) received += (await reader.read()).value ?? '';
+    expect(received).toContain('"type":"SeatHeld"');
+    await ana.agent
+      .delete(`/api/seats/${t.seats[0]}/hold`)
+      .set('x-csrf-token', ana.csrf)
+      .expect(204);
     abort.abort();
   });
 

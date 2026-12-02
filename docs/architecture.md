@@ -53,7 +53,7 @@ El evento se escribe en el outbox en la misma transacción del cambio; el public
 | `GET /events/stream?flightId`                           | SSE: `SeatHeld`, `SeatReleased`, `SeatBooked`, `FlightStatusChanged` |
 | `/auth/*`                                               | Sesión con cookies httpOnly y CSRF                                   |
 
-La búsqueda, la ocupación y el stream son públicos; el resto exige sesión. Sin `flightId`, el stream entrega solo `FlightStatusChanged`: lo usa la lista de búsqueda. Contratos completos en [../specs/contracts/](../specs/contracts/rest.md).
+La búsqueda, la ocupación y el stream son públicos; el resto exige sesión. Sin `flightId`, el stream entrega los eventos de todos los vuelos: la lista de búsqueda actualiza estados y sillas disponibles (pide el conteo del vuelo afectado). Contratos completos en [../specs/contracts/](../specs/contracts/rest.md).
 
 ## Patrones
 

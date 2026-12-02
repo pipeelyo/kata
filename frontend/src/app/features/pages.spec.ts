@@ -132,6 +132,24 @@ describe('búsqueda de vuelos', () => {
     expect(text(fixture)).toContain('1 h 5 min');
     expect(text(fixture)).toContain('No disponible');
 
+    const counts = (id: string) => http.expectOne(`/api/flights/${id}/occupancy`);
+    counts('1').flush({ available: 58 });
+    counts('2').flush({}, { status: 500, statusText: 'x' });
+    await settle(fixture);
+    expect(text(fixture)).toContain('Quedan 58 sillas');
+    // Un bloqueo en un vuelo de la lista actualiza su cantidad; uno ajeno no pide nada.
+    for (const [available, shown] of [
+      [1, 'Queda 1 silla'],
+      [0, 'No quedan sillas libres'],
+    ] as const) {
+      channel.handlers.event({ type: 'SeatBooked', flightId: '1', seatId: 's' });
+      counts('1').flush({ available });
+      await settle(fixture);
+      expect(text(fixture)).toContain(shown);
+    }
+    channel.handlers.event({ type: 'SeatBooked', flightId: '9', seatId: 's' });
+    http.expectNone('/api/flights/9/occupancy');
+
     channel.handlers.event({ type: 'FlightStatusChanged', flightId: '1', status: 'SOLD_OUT' });
     channel.handlers.state('live');
     fixture.detectChanges();

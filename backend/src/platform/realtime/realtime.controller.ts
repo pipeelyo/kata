@@ -18,15 +18,14 @@ export class RealtimeController {
   constructor(@Inject(RealtimeHub) private readonly hub: RealtimeHub) {}
 
   /**
-   * Un canal por vuelo. Sin flightId (lista de búsqueda) solo llegan los cambios de estado de vuelos.
+   * Un canal por vuelo. Sin flightId (lista de búsqueda) llegan los eventos de todos los vuelos.
    */
   @Public() // los eventos no llevan datos del titular
   @Sse('stream')
   stream(
     @Query('flightId', new ParseUUIDPipe({ optional: true })) flightId?: string,
   ): Observable<MessageEvent> {
-    const wanted = (e: FlightEvent) =>
-      flightId ? e.flightId === flightId : e.type === 'FlightStatusChanged';
+    const wanted = (e: FlightEvent) => !flightId || e.flightId === flightId;
     const done$ = this.hub.events$.pipe(defaultIfEmpty(null), last());
     // Latido: Cloud Run y los proxies cierran conexiones sin tráfico.
     return merge(
