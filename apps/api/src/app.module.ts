@@ -5,7 +5,10 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Env } from './platform/config/env.js';
 import { AppConfigModule } from './platform/config/app-config.module.js';
 import { AuthModule } from './platform/auth/auth.module.js';
+import { AuditModule } from './modules/audit/index.js';
+import { IdentityModule } from './modules/identity/index.js';
 import { DatabaseModule } from './platform/database/database.module.js';
+import { EventsModule } from './platform/events/events.module.js';
 import { HealthModule } from './platform/health/health.module.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 
@@ -14,6 +17,7 @@ import { LoggingModule } from './platform/logging/logging.module.js';
     AppConfigModule,
     LoggingModule,
     DatabaseModule,
+    EventsModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => [
@@ -22,6 +26,8 @@ import { LoggingModule } from './platform/logging/logging.module.js';
     }),
     HealthModule,
     AuthModule,
+    IdentityModule,
+    AuditModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

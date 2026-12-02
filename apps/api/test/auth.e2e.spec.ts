@@ -28,7 +28,7 @@ describe('auth (e2e)', () => {
   beforeAll(async () => {
     const { publicKey, privateKey } = await generateKeyPair('ES256');
     const jwk = { ...(await exportJWK(publicKey)), kid: 'k', alg: 'ES256' };
-    const token = await new SignJWT({ email: 'a@b.test', app_metadata: { roles: ['ADMIN'] } })
+    const token = await new SignJWT({ email: 'a@b.test' })
       .setProtectedHeader({ alg: 'ES256', kid: 'k' })
       .setSubject('user-1')
       .setIssuer(ISS)
@@ -39,7 +39,7 @@ describe('auth (e2e)', () => {
       accessToken: token,
       refreshToken: 'refresh-token-secret',
       expiresIn: 3600,
-      user: { id: 'user-1', email: 'a@b.test', roles: ['ADMIN'] },
+      user: { id: 'user-1', email: 'a@b.test' },
     };
     provider.signIn.mockImplementation(async (_e: string, p: string) =>
       p === 'bien' ? ok(session) : err(new InvalidCredentialsError()),

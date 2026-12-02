@@ -4,8 +4,6 @@ export interface AuthenticatedUser {
   /** `sub` del JWT de Supabase. */
   id: string;
   email: string | null;
-  /** De `app_metadata.roles`: solo el servidor puede escribirlo, el usuario no. */
-  roles: string[];
 }
 
 export interface Session {

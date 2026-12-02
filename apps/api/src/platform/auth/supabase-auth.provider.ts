@@ -65,7 +65,6 @@ export class SupabaseAuthProvider implements AuthProvider {
 
 function toSession(s: SbSession | null): Session {
   if (!s) throw new Error('Supabase no devolvió sesión');
-  const roles = (s.user.app_metadata as { roles?: unknown } | undefined)?.roles;
   return {
     accessToken: s.access_token,
     refreshToken: s.refresh_token,
@@ -73,7 +72,6 @@ function toSession(s: SbSession | null): Session {
     user: {
       id: s.user.id,
       email: s.user.email ?? null,
-      roles: Array.isArray(roles) ? roles.filter((r): r is string => typeof r === 'string') : [],
     },
   };
 }

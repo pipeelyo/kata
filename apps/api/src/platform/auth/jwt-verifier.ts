@@ -25,15 +25,9 @@ export class JwtVerifier {
       return {
         id: payload.sub,
         email: typeof payload.email === 'string' ? payload.email : null,
-        roles: extractRoles(payload.app_metadata),
       };
     } catch {
       return null;
     }
   }
-}
-
-function extractRoles(appMetadata: unknown): string[] {
-  const roles = (appMetadata as { roles?: unknown } | undefined)?.roles;
-  return Array.isArray(roles) ? roles.filter((r): r is string => typeof r === 'string') : [];
 }

@@ -34,13 +34,8 @@ beforeAll(async () => {
 });
 
 describe('JwtVerifier', () => {
-  it('acepta un token válido y extrae usuario y roles de app_metadata', async () => {
-    const user = await verifier.verify(await sign({ app_metadata: { roles: ['ADMIN', 7] } }));
-    expect(user).toEqual({ id: 'user-1', email: 'a@b.test', roles: ['ADMIN'] });
-  });
-
-  it('sin app_metadata, roles vacío', async () => {
-    expect((await verifier.verify(await sign()))?.roles).toEqual([]);
+  it('acepta un token válido y extrae el usuario', async () => {
+    expect(await verifier.verify(await sign())).toEqual({ id: 'user-1', email: 'a@b.test' });
   });
 
   it('rechaza token expirado', async () => {
