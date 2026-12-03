@@ -138,7 +138,11 @@ describe('mapa de asientos', () => {
     await load([
       seat('1A', { status: 'HELD', heldByMe: true, heldUntil: inFiveMinutes() }),
       seat('1B'),
+      seat('1C', { status: 'BOOKED' }),
+      seat('1D'),
     ]);
+    expect(text(fixture)).toContain('25 % del vuelo ya está reservado');
+    expect(text(fixture)).toContain('Quedan 2 de 4 sillas libres');
     const emit = (e: object) => {
       channel.handlers.event(e as never);
       fixture.detectChanges();

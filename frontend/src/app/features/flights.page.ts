@@ -10,9 +10,11 @@ import { ConnectionState, RealtimeService } from '../core/realtime.service';
 import { applyFlightEvent } from '../state/apply-event';
 import { ConnectionBadge } from '../ui/connection-badge';
 import { CITY, duration, money, STATUS } from '../ui/format';
+import { Icon } from '../ui/icon';
 
 @Component({
-  imports: [FormsModule, RouterLink, DatePipe, ConnectionBadge],
+  imports: [FormsModule, RouterLink, DatePipe, ConnectionBadge, Icon],
+  host: { class: 'flights-page' },
   template: `
     <section class="card">
       <div class="head">
@@ -53,54 +55,86 @@ import { CITY, duration, money, STATUS } from '../ui/format';
       </div>
     }
 
-    <div aria-live="polite">
+    <div
+      class="trips"
+      role="region"
+      aria-label="Vuelos disponibles"
+      tabindex="0"
+      aria-live="polite"
+    >
       @if (loading()) {
         <span class="sr-only">Cargando vuelos</span>
         <div class="skeleton"></div>
         <div class="skeleton"></div>
       } @else {
         @for (f of flights(); track f.id) {
-          <article class="card flight {{ f.status }}">
-            <div>
-              <strong>Vuelo {{ f.code }}</strong>
-              <span class="badge {{ f.status }}">
-                <span aria-hidden="true">{{ status[f.status].icon }}</span>
-                {{ status[f.status].label }}
+          @let closed = f.status === 'CANCELLED' || f.status === 'SOLD_OUT';
+          @let open = expanded() === f.id;
+          <article class="trip {{ f.status }}" [class.open]="open">
+            <button
+              type="button"
+              class="trip-main"
+              [attr.aria-expanded]="open"
+              [attr.aria-controls]="'acciones-' + f.id"
+              (click)="expanded.set(open ? '' : f.id)"
+            >
+              <span class="route num">
+                <span
+                  ><b>{{ f.departsAt | date: 'HH:mm' }}</b
+                  >{{ f.origin }} · {{ cities[f.origin] }}</span
+                >
+                <span class="path">
+                  <span
+                    ><span class="direct">Directo</span> |
+                    {{ duration(f.departsAt, f.arrivesAt) }}</span
+                  >
+                  <span class="line"><app-icon name="plane" /></span>
+                  <span>
+                    Vuelo {{ f.code }}
+                    <span class="badge {{ f.status }}">
+                      <span aria-hidden="true">{{ status[f.status].icon }}</span>
+                      {{ status[f.status].label }}
+                    </span>
+                  </span>
+                </span>
+                <span
+                  ><b>{{ f.arrivesAt | date: 'HH:mm' }}</b
+                  >{{ f.destination }} · {{ cities[f.destination] }}</span
+                >
               </span>
-              <div class="times num">
-                <div>
-                  <b>{{ f.departsAt | date: 'HH:mm' }}</b>{{ f.origin }} · {{ cities[f.origin] }}
-                </div>
-                <div class="leg">{{ duration(f.departsAt, f.arrivesAt) }}</div>
-                <div>
-                  <b>{{ f.arrivesAt | date: 'HH:mm' }}</b>{{ f.destination }} ·
-                  {{ cities[f.destination] }}
-                </div>
-              </div>
-            </div>
-            <div class="actions">
-              @if (f.status === 'CANCELLED' || f.status === 'SOLD_OUT') {
-                <button class="btn" disabled>No disponible</button>
-              } @else {
-                <div class="price num">
-                  <small>Tarifa desde</small>{{ money(f.price, f.currency) }}
+              <span class="fare num">
+                @if (closed) {
+                  <b>{{ status[f.status].label }}</b>
+                } @else {
                   @if (available()[f.id]; as n) {
-                    <small>{{ n === 1 ? 'Queda 1 silla' : 'Quedan ' + n + ' sillas' }}</small>
+                    <span class="seats-left">
+                      {{ n === 1 ? 'Queda 1 silla' : 'Quedan ' + n + ' sillas' }}
+                    </span>
                   } @else if (available()[f.id] === 0) {
-                    <small>No quedan sillas libres</small>
+                    <span class="seats-left">No quedan sillas libres</span>
                   }
-                </div>
-                <a class="btn" [routerLink]="['/flights', f.id]" [state]="{ flight: f }">
-                  Elegir vuelo
+                  <span>Desde</span>
+                  <b>{{ money(f.price, f.currency) }}</b>
+                }
+              </span>
+            </button>
+            <div class="trip-actions" [id]="'acciones-' + f.id" [attr.inert]="open ? null : ''">
+              <div>
+                @if (closed) {
+                  <button class="btn" type="button" disabled>No disponible</button>
+                } @else {
+                  <a class="btn" [routerLink]="['/flights', f.id]" [state]="{ flight: f }">
+                    <app-icon name="seat" /> Elegir vuelo
+                  </a>
+                }
+                <a
+                  class="btn alt"
+                  [routerLink]="['/flights', f.id, 'occupancy']"
+                  [state]="{ flight: f }"
+                >
+                  <app-icon name="chart" /> Ocupación
                 </a>
-              }
-              <a
-                class="btn alt"
-                [routerLink]="['/flights', f.id, 'occupancy']"
-                [state]="{ flight: f }"
-              >
-                Ocupación
-              </a>
+              </div>
             </div>
           </article>
         } @empty {
@@ -124,6 +158,8 @@ export class FlightsPage implements OnDestroy {
   protected date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   protected readonly flights = signal<FlightSummary[]>([]);
   protected readonly available = signal<Record<string, number>>({});
+  /** Tarjeta con las acciones desplegadas. */
+  protected readonly expanded = signal('');
   protected readonly searched = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal('');

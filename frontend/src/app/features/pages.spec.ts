@@ -137,6 +137,17 @@ describe('búsqueda de vuelos', () => {
     counts('2').flush({}, { status: 500, statusText: 'x' });
     await settle(fixture);
     expect(text(fixture)).toContain('Quedan 58 sillas');
+    // La tarjeta despliega sus acciones al pulsarla; cerradas no reciben foco.
+    const root = fixture.nativeElement as HTMLElement;
+    const card = root.querySelector<HTMLButtonElement>('.trip-main')!;
+    const actions = root.querySelector('.trip-actions')!;
+    expect(actions.hasAttribute('inert')).toBe(true);
+    for (const open of [true, false]) {
+      card.click();
+      fixture.detectChanges();
+      expect(card.getAttribute('aria-expanded')).toBe(String(open));
+      expect(actions.hasAttribute('inert')).toBe(!open);
+    }
     // Un bloqueo en un vuelo de la lista actualiza su cantidad; uno ajeno no pide nada.
     for (const [available, shown] of [
       [1, 'Queda 1 silla'],
