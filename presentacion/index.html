@@ -231,7 +231,7 @@
       <p>Un asiento se bloquea con una sola sentencia que solo tiene efecto si está libre o si su bloqueo anterior venció. Si afecta cero filas, otro usuario ganó y la API responde 409.</p>
       <div class="chips"><a class="chip" href="#sc-c1">C-1</a><a class="chip" href="#sc-sec">C-2</a><a class="chip" href="#sc-sec">C-3</a><a class="chip" href="#sc-sec">C-4</a></div>
       <details><summary>Más detalle</summary>
-        <ul><li>El bloqueo guarda quién lo tiene y hasta cuándo (propuesto: 5 minutos; el enunciado admite de 5 a 10).</li><li>Confirmar exige que el bloqueo sea del mismo usuario y siga vigente.</li><li>Al confirmar se genera un código de reserva único y el asiento queda ocupado de forma permanente.</li><li>Una restricción única por asiento activo en reservas es la segunda barrera.</li><li>Un job de <code>pg_cron</code> libera los bloqueos vencidos.</li></ul></details></div>
+        <ul><li>El bloqueo guarda quién lo tiene y hasta cuándo (propuesto: 5 minutos; el enunciado admite de 5 a 10).</li><li>Confirmar exige que el bloqueo sea del mismo usuario y siga vigente.</li><li>Al confirmar se genera un código de reserva único y el asiento queda ocupado de forma permanente.</li><li>Una restricción única por asiento activo en reservas es la segunda barrera.</li><li>Un job de <code>pg_cron</code> libera los bloqueos vencidos.</li><li>Un pasajero puede bloquear hasta 6 asientos de un mismo vuelo y comprarlos en un solo pago: o se reservan todos o ninguno.</li></ul></details></div>
     <div class="blk"><h3>Canal de eventos en vivo con respaldo por refresco</h3>
       <p>Los cambios de estado (asientos, vuelos y ocupación) se publican por SSE a todos los clientes: el mapa, la lista de vuelos y el dashboard escuchan el mismo canal. Si el canal falla, Angular refresca cada 4 segundos y reconcilia cuando el canal vuelve.</p>
       <div class="chips"><a class="chip" href="#sc-t1">T-1</a><a class="chip" href="#sc-t2">T-2</a><a class="chip" href="#sc-sec">T-3</a><a class="chip" href="#sc-sec">T-4</a></div>
@@ -271,7 +271,7 @@
       <tr><td>Candado compartido del vuelo</td><td>Al confirmar, la transacción lee la fila del vuelo con <code>FOR SHARE</code>. Muchas reservas del mismo vuelo avanzan a la vez</td><td>Reservar en un vuelo que se cierra o se cancela justo en ese momento</td></tr>
       <tr><td>Candado exclusivo del vuelo</td><td>Cambiar el estado del vuelo a cancelado o cerrado usa <code>FOR UPDATE</code>: espera a que terminen las confirmaciones en curso y bloquea las nuevas</td><td>Reservas sobre un vuelo que ya no vende</td></tr>
       <tr><td>Clave de idempotencia</td><td>Tabla <code>idempotency_keys</code> con clave única por usuario y ruta, huella del pedido, estado y respuesta guardada</td><td>Doble clic, reintento por red lenta, reservas duplicadas</td></tr>
-      <tr><td>Respaldo en la base</td><td>Índice único en <code>bookings (user_id, idempotency_key)</code> y una reserva por asiento</td><td>Un error de código no puede crear duplicados</td></tr>
+      <tr><td>Respaldo en la base</td><td>Índice único en <code>bookings (user_id, idempotency_key, seat_id)</code> y una reserva por asiento</td><td>Un error de código no puede crear duplicados</td></tr>
     </tbody>
   </table></div>
   <p class="cap">El candado compartido no serializa las reservas: solo hace esperar a quien cambia el estado del vuelo. Un candado exclusivo por vuelo para todas las reservas bajaría el rendimiento y no se usa.</p>
@@ -291,7 +291,7 @@ SELECT status FROM flights WHERE id = $flight FOR SHARE;      -- candado compart
 -- si el vuelo no vende: 409
 UPDATE seats SET status='booked' WHERE id=$seat AND held_by=$user AND held_until &gt; now();
 -- 0 filas: 409
-INSERT INTO bookings (..., idempotency_key) VALUES (..., $key);  -- único
+INSERT INTO bookings (..., idempotency_key) VALUES (..., $key);  -- una por asiento
 UPDATE idempotency_keys SET status='done', response=$resp WHERE key=$key;</code></pre>
   <p class="cap">Las claves se limpian a las 24 horas (job con <code>pg_cron</code>). Este supuesto se registra en la sección de decisiones.</p>
 </section>
@@ -497,7 +497,7 @@ export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
     <div class="subpanel" id="s-hu3" hidden>
       <p class="lead">Muestra cómo se confirma una reserva y qué ocurre si el bloqueo ya venció.</p>
       <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q3"></div></figure>
-      <p>Confirmar es una sola transacción: el asiento pasa de bloqueado a reservado y se crea la reserva con su código único. Si el bloqueo venció o es de otro usuario, la API responde 409. <code>SeatBooked</code> deshabilita el asiento para todos los clientes. <b>Requisitos:</b> <a href="#sc-sec">C-2</a>, <a href="#sc-sec">C-3</a>, <a href="#sc-sec">C-4</a>.</p>
+      <p>Confirmar es una sola transacción: cada asiento elegido (hasta 6) pasa de bloqueado a reservado y se crea su reserva con un código único; se cobra el total una vez. Si un bloqueo venció o es de otro usuario, la API responde 409 y no se reserva ninguno. <code>SeatBooked</code> deshabilita el asiento para todos los clientes. <b>Requisitos:</b> <a href="#sc-sec">C-2</a>, <a href="#sc-sec">C-3</a>, <a href="#sc-sec">C-4</a>.</p>
     </div>
     <div class="subpanel" id="s-hu4" hidden>
       <p class="lead">Muestra cómo el dashboard parte de los conteos del servidor y se mantiene al día con cada evento.</p>
@@ -652,7 +652,7 @@ export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
     <li>Sin caché por ahora. Se reabre si el p95 de lecturas supera 150 ms de forma sostenida o la CPU de la base pasa de 60 %.</li>
     <li>Producción; staging barato preparado en el pipeline, no activado. Cloud Run con <code>min-instances=1</code> y <code>max-instances=3</code> en producción (propuesto); staging, cuando se active, con mínimo 0.</li>
     <li>Los eventos entre instancias viajan por <code>LISTEN/NOTIFY</code> de Postgres sobre una conexión directa o de sesión.</li>
-    <li>Un solo asiento bloqueado por pasajero; la expiración la hace <code>pg_cron</code>.</li>
+    <li>Hasta 6 asientos bloqueados por pasajero (hasta el 2026-12-03 era uno solo); la expiración la hace <code>pg_cron</code>.</li>
     <li>El boleto se ve solo en pantalla. El estado del vuelo lo cambia un administrador, también «agotado».</li>
     <li>Búsqueda y dashboard también para visitantes sin sesión; elegir asiento exige iniciar sesión; con registro público y sin recuperación de contraseña.</li>
   </ul>

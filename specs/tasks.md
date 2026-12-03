@@ -21,12 +21,12 @@ paralelo con las otras `[P]` del mismo bloque.
 
 ## 3. HU2 · Bloqueo de asiento (núcleo)
 
-| ID   | Tarea                                                                      | Depende de | Prueba                                                                                      | [P] |
-| ---- | -------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------- | --- |
-| T-06 | X-1: 20 solicitudes simultáneas sobre un asiento, repetidas en varios      | T-05       | un 200 y 19 409, 0 asientos con dos titulares; en rojo al quitar la condición del `UPDATE`  |     |
-| T-07 | Un bloqueo por pasajero (índice único parcial y cambio atómico)            | T-06       | elegir otro libera el anterior; si el nuevo está tomado lo conserva; dos a la vez dejan uno |     |
-| T-08 | Expiración con `pg_cron`, con evento y auditoría; retirar el job de la API | T-01, T-07 | un bloqueo vencido queda libre en ≤ 10 s, con una fila en outbox y otra en auditoría        |     |
-| T-09 | Outbox: el evento nace y muere con la transacción                          | T-06       | un cambio revertido no deja evento                                                          | [P] |
+| ID   | Tarea                                                                      | Depende de | Prueba                                                                                     | [P] |
+| ---- | -------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------ | --- |
+| T-06 | X-1: 20 solicitudes simultáneas sobre un asiento, repetidas en varios      | T-05       | un 200 y 19 409, 0 asientos con dos titulares; en rojo al quitar la condición del `UPDATE` |     |
+| T-07 | Hasta 6 bloqueos por pasajero (era uno; cambiado el 2026-12-03)            | T-06       | el séptimo se rechaza; a la vez no pasan de 6; otro vuelo libera los anteriores            |     |
+| T-08 | Expiración con `pg_cron`, con evento y auditoría; retirar el job de la API | T-01, T-07 | un bloqueo vencido queda libre en ≤ 10 s, con una fila en outbox y otra en auditoría       |     |
+| T-09 | Outbox: el evento nace y muere con la transacción                          | T-06       | un cambio revertido no deja evento                                                         | [P] |
 
 ## 4. HU3 · Confirmación
 

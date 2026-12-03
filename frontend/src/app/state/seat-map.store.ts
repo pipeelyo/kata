@@ -1,11 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
-import { Booking, BookingRequest, Hold, Seat } from '@repo/contracts';
+import { BookingRequest, Hold, Purchase, Seat } from '@repo/contracts';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { apiUrl, errorMessage } from '../core/api';
 import { ConnectionState, RealtimeService } from '../core/realtime.service';
 import { applySeatEvent } from './apply-event';
 import { Attempt, nextAttempt } from './idempotency';
+
+/** El mismo tope que hace cumplir la API. */
+export const MAX_SEATS = 6;
 
 /** Facade: el componente pide datos y acciones a un solo punto (REST + eventos). */
 @Injectable()
@@ -20,11 +23,11 @@ export class SeatMapStore implements OnDestroy {
   readonly seats = signal<Seat[]>([]);
   readonly connection = signal<ConnectionState>('reconnecting');
   readonly message = signal('');
-  readonly booking = signal<Booking | null>(null);
+  readonly purchase = signal<Purchase | null>(null);
   readonly busy = signal(false);
-  /** La confirmación falló y el asiento ya no es mío (vencido o tomado). */
+  /** La confirmación falló y perdí algún asiento (vencido o tomado). */
   readonly conflict = signal(false);
-  readonly mine = computed(() => this.seats().find((s) => s.heldByMe) ?? null);
+  readonly mine = computed(() => this.seats().filter((s) => s.heldByMe));
 
   open(flightId: string): void {
     this.flightId = flightId;
@@ -33,8 +36,9 @@ export class SeatMapStore implements OnDestroy {
       event: (e) => {
         const before = this.mine();
         this.seats.update((s) => applySeatEvent(s, e));
-        if (before && !this.mine() && !this.busy() && !this.booking()) {
-          this.message.set(`Tu bloqueo del asiento ${before.label} venció o fue liberado.`);
+        const lost = before.find((b) => !this.mine().some((s) => s.id === b.id));
+        if (lost && !this.busy() && !this.purchase()) {
+          this.message.set(`Tu bloqueo del asiento ${lost.label} venció o fue liberado.`);
         } else if (e.type !== 'FlightStatusChanged') {
           const label = this.seats().find((s) => s.id === e.seatId)?.label;
           if (e.type === 'SeatHeld') this.message.set(`Asiento ${label} bloqueado temporalmente.`);
@@ -61,37 +65,40 @@ export class SeatMapStore implements OnDestroy {
     }
   }
 
+  /** Pulsar un asiento libre lo suma; pulsar uno propio lo libera. */
   async select(seat: Seat): Promise<void> {
-    if (this.busy() || seat.status !== 'AVAILABLE') return;
+    if (this.busy()) return;
+    if (seat.heldByMe) return this.release(seat.id);
+    if (seat.status !== 'AVAILABLE') return;
+    if (this.mine().length >= MAX_SEATS) {
+      this.message.set(`Puedes elegir hasta ${MAX_SEATS} asientos.`);
+      return;
+    }
     this.conflict.set(false);
     await this.run(async () => {
       const hold = await firstValueFrom(this.http.post<Hold>(apiUrl(`/seats/${seat.id}/hold`), {}));
-      this.booking.set(null);
-      // La API libera el anterior en la misma operación: aquí solo se refleja.
-      this.seats.update((list) =>
-        list.map((s) => {
-          if (s.id === seat.id) {
-            return { ...s, status: 'HELD', heldByMe: true, heldUntil: hold.heldUntil };
-          }
-          return s.heldByMe ? { ...s, status: 'AVAILABLE', heldByMe: false, heldUntil: null } : s;
-        }),
-      );
+      this.purchase.set(null);
+      this.patch(seat.id, { status: 'HELD', heldByMe: true, heldUntil: hold.heldUntil });
       this.message.set(`Asiento ${seat.label} bloqueado para ti por 5 minutos.`);
     });
   }
 
   async release(seatId: string): Promise<void> {
-    await firstValueFrom(this.http.delete(apiUrl(`/seats/${seatId}/hold`))).catch(() => undefined);
-    await this.load();
+    await this.run(async () => {
+      await firstValueFrom(this.http.delete(apiUrl(`/seats/${seatId}/hold`)));
+      // Se refleja ya: así su evento no se anuncia como un bloqueo perdido.
+      this.patch(seatId, { status: 'AVAILABLE', heldByMe: false, heldUntil: null });
+      await this.load();
+    });
   }
 
   async confirm(request: BookingRequest): Promise<void> {
     this.attempt = nextAttempt(this.attempt, JSON.stringify(request), () => crypto.randomUUID());
     this.conflict.set(false);
     await this.run(async () => {
-      this.booking.set(
+      this.purchase.set(
         await firstValueFrom(
-          this.http.post<Booking>(apiUrl('/bookings'), request, {
+          this.http.post<Purchase>(apiUrl('/bookings'), request, {
             headers: { 'Idempotency-Key': this.attempt.key },
           }),
         ),
@@ -99,7 +106,11 @@ export class SeatMapStore implements OnDestroy {
       this.message.set('Reserva confirmada.');
       await this.load();
     });
-    if (!this.booking() && !this.mine()) this.conflict.set(true);
+    if (!this.purchase() && this.mine().length < request.passengers.length) this.conflict.set(true);
+  }
+
+  private patch(seatId: string, change: Partial<Seat>): void {
+    this.seats.update((list) => list.map((s) => (s.id === seatId ? { ...s, ...change } : s)));
   }
 
   private async run(work: () => Promise<void>): Promise<void> {

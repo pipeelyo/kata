@@ -117,13 +117,14 @@ export class ReservationsController {
   ) {
     if (!key || key.length > 100) throw new BadRequestException('Falta el header Idempotency-Key');
     const requestHash = createHash('sha256')
-      .update(JSON.stringify([dto.seatId, dto.passengerName, dto.paymentToken]))
+      .update(
+        JSON.stringify([dto.passengers.map((p) => [p.seatId, p.passengerName]), dto.paymentToken]),
+      )
       .digest('hex');
     return unwrap(
       await this.confirm.execute({
         userId: user.id,
-        seatId: dto.seatId,
-        passengerName: dto.passengerName,
+        passengers: dto.passengers,
         paymentToken: dto.paymentToken,
         idempotencyKey: key,
         requestHash,

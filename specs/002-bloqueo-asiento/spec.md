@@ -20,9 +20,11 @@ sus datos. Los demás lo ven ocupado de inmediato. Es lo que impide la doble res
 
 ## Casos límite
 
-- Ya tiene un asiento bloqueado y elige otro libre: el anterior se libera en la misma operación. Si el
-  nuevo no está disponible, conserva el anterior.
-- Dos solicitudes simultáneas del mismo pasajero por asientos distintos: termina con un solo bloqueo.
+- Elige otro asiento libre del mismo vuelo: se suma a los que ya tiene, hasta 6. El séptimo se rechaza
+  (409) y conserva los anteriores.
+- Elige un asiento de otro vuelo: los anteriores se liberan en la misma operación. Si el nuevo no está
+  disponible, los conserva.
+- Solicitudes simultáneas del mismo pasajero: nunca queda con más de 6 bloqueos.
 - Bloqueo vencido y aún sin limpiar: otro pasajero puede tomarlo.
 - Liberar un bloqueo ajeno: no tiene efecto sobre el asiento.
 - Reintento del mismo bloqueo por su titular: el asiento sigue siendo suyo o se rechaza, nunca pasa a
@@ -42,3 +44,5 @@ sus datos. Los demás lo ven ocupado de inmediato. Es lo que impide la doble res
 ## Aclaraciones resueltas (2 de diciembre de 2026)
 
 - Un pasajero tiene **como máximo un asiento bloqueado** a la vez, garantizado por la API.
+  **Reemplazada el 3 de diciembre de 2026:** hasta **6 asientos de un mismo vuelo**, cada uno con sus
+  propios 5 minutos.

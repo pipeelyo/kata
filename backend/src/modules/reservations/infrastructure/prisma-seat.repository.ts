@@ -26,18 +26,25 @@ export class PrismaSeatRepository implements SeatRepository {
           AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until <= ${now}))`;
       return count === 1;
     } catch (e) {
-      // El mismo pasajero pidiendo dos a la vez (índice único) o un cruce entre dos que se
-      // intercambian asientos (interbloqueo): pierde esta solicitud y la transacción se revierte.
-      if (/seats_one_hold_per_user|23505|40P01|deadlock/i.test(String(e))) return false;
+      // Un cruce entre dos transacciones (interbloqueo): pierde esta y se revierte entera.
+      if (/40P01|deadlock/i.test(String(e))) return false;
       throw e;
     }
   }
 
-  releaseOthers(userId: string, keepSeatId: string) {
+  async countHolds(userId: string, now: Date): Promise<number> {
+    await this.tx.client.$executeRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${`hold|${userId}`}, 0))`;
+    return this.tx.client.seat.count({
+      where: { heldBy: userId, status: 'HELD', heldUntil: { gt: now } },
+    });
+  }
+
+  releaseOtherFlights(userId: string, flightId: string) {
     return this.tx.client.$queryRaw<{ id: string; flightId: string }[]>`
       UPDATE reservations.seats
       SET status = 'AVAILABLE', held_by = NULL, held_until = NULL
-      WHERE status = 'HELD' AND held_by = ${userId}::uuid AND id <> ${keepSeatId}::uuid
+      WHERE status = 'HELD' AND held_by = ${userId}::uuid AND flight_id <> ${flightId}::uuid
       RETURNING id, flight_id AS "flightId"`;
   }
 

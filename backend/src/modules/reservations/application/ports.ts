@@ -14,8 +14,16 @@ export interface SeatRepository {
   tryHold(seatId: string, holder: string | null, until: Date, now: Date): Promise<boolean>;
   /** `holder` null: el bloqueo de quien sea (solo administración). */
   release(seatId: string, holder: string | null): Promise<boolean>;
-  /** Libera los demás bloqueos del pasajero (solo puede tener uno). */
-  releaseOthers(userId: string, keepSeatId: string): Promise<{ id: string; flightId: string }[]>;
+  /** Una compra es de un solo vuelo: libera lo que el pasajero tenga en otros. */
+  releaseOtherFlights(
+    userId: string,
+    flightId: string,
+  ): Promise<{ id: string; flightId: string }[]>;
+  /**
+   * Bloqueos vigentes del pasajero. Toma un candado suyo hasta el fin de la transacción: dos
+   * solicitudes a la vez no pueden contar lo mismo y pasarse del tope.
+   */
+  countHolds(userId: string, now: Date): Promise<number>;
   /** Venta manual: cualquier asiento no vendido pasa a BOOKED, sin reserva. */
   sell(seatId: string): Promise<boolean>;
   /** Solo deshace una venta manual: nunca un asiento que tenga reserva. */

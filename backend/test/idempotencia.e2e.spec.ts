@@ -34,7 +34,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('idempotencia de la reserva', ()
     });
 
     const key = randomUUID();
-    const body = { seatId: t.seats[0], passengerName: 'Beto', paymentToken: 'tok_ok' };
+    const as = (passengerName: string) => ({
+      passengers: [{ seatId: t.seats[0], passengerName }],
+      paymentToken: 'tok_ok',
+    });
+    const body = as('Beto');
     const send = (payload = body) =>
       post('/api/bookings').set('idempotency-key', key).send(payload);
 
@@ -48,7 +52,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('idempotencia de la reserva', ()
     expect(done.status).toBe(201);
     const again = await send().expect(201);
     expect(again.body).toEqual(done.body);
-    await send({ ...body, passengerName: 'Otro' }).expect(422);
+    await send(as('Otro')).expect(422);
     await post('/api/bookings').send(body).expect(400);
     expect(charge).toHaveBeenCalledTimes(1);
     expect(await t.db.booking.count({ where: { seatId: t.seats[0] } })).toBe(1);

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { BookingRequest } from '@repo/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { button, seat, settle, setup, text } from '../../testing';
 import { SeatMapPage } from './seat-map.page';
@@ -40,52 +41,83 @@ describe('mapa de asientos', () => {
     history.replaceState({}, '');
   });
 
-  it('elige, paga y muestra el boleto', async () => {
+  it('elige varios, paga el total y muestra un boleto por asiento', async () => {
     const { http, fixture, load, el, click } = render();
     await load();
     expect(text(fixture)).toContain('KT1');
+    const hold = async (label: string) => {
+      await click(el(label));
+      http.expectOne(`/api/seats/s${label}/hold`).flush({ heldUntil: inFiveMinutes() });
+      await settle(fixture);
+    };
 
-    await click(el('1A'));
-    http.expectOne('/api/seats/s1A/hold').flush({ heldUntil: inFiveMinutes() });
-    await settle(fixture);
+    await hold('1A');
+    await hold('1B');
+    // El segundo se suma: el primero sigue siendo mío y el total crece.
+    expect(el('1A').getAttribute('aria-label')).toContain('bloqueado por ti');
     expect(text(fixture)).toContain('Bloqueo temporal activo');
-    expect(text(fixture)).toContain('Ventana');
-
-    // Elegir otro refleja que el anterior queda libre.
-    await click(el('1B'));
-    http.expectOne('/api/seats/s1B/hold').flush({ heldUntil: inFiveMinutes() });
-    await settle(fixture);
-    expect(el('1A').getAttribute('aria-label')).toContain('libre');
-    expect(el('1B').getAttribute('aria-label')).toContain('bloqueado por ti');
+    expect(text(fixture)).toContain('2 × ');
+    expect(text(fixture)).toContain('2.000');
 
     await click(button(fixture, 'Continuar al pago'));
     await click(button(fixture, 'Volver al mapa'));
     await click(button(fixture, 'Continuar al pago'));
-    const name = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      '[name=passenger]',
-    )!;
-    await fixture.whenStable();
-    name.value = ' Ana ';
-    name.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    const type = async (index: number, value: string) => {
+      const input = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        '.pay-form label.wide input',
+      )[index]!;
+      await fixture.whenStable();
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    await type(0, ' Ana ');
+    // Falta un nombre: no se puede confirmar.
+    expect(button(fixture, 'Confirmar reserva').disabled).toBe(true);
+    await type(1, 'Beto');
     await click(button(fixture, 'Confirmar reserva'));
     const post = http.expectOne('/api/bookings');
     expect(post.request.body).toEqual({
-      seatId: 's1B',
-      passengerName: 'Ana',
+      passengers: [
+        { seatId: 's1A', passengerName: 'Ana' },
+        { seatId: 's1B', passengerName: 'Beto' },
+      ],
       paymentToken: 'tok_ok',
     });
     expect(post.request.headers.get('Idempotency-Key')).toBeTruthy();
+    const booking = (seatLabel: string, code: string, passengerName: string) => ({
+      seatId: `s${seatLabel}`,
+      seatLabel,
+      code,
+      passengerName,
+    });
     post.flush({
-      code: 'ABC123',
-      passengerName: 'Ana',
-      seatLabel: '1B',
-      amount: 1000,
+      bookings: [booking('1A', 'ABC123', 'Ana'), booking('1B', 'XYZ789', 'Beto')],
+      total: 2000,
       currency: 'COP',
     });
-    await load([seat('1B', { status: 'BOOKED' })]);
+    await load([seat('1A', { status: 'BOOKED' }), seat('1B', { status: 'BOOKED' })]);
     expect(text(fixture)).toContain('ABC123');
-    expect(text(fixture)).toContain('El asiento quedó reservado');
+    expect(text(fixture)).toContain('XYZ789');
+    expect(text(fixture)).toContain('Los asientos quedaron reservados');
+    fixture.destroy();
+  });
+
+  it('no pasa de 6 y pulsar uno propio lo libera', async () => {
+    const { http, fixture, load, el, click } = render();
+    const mine = (label: string) =>
+      seat(label, { status: 'HELD', heldByMe: true, heldUntil: inFiveMinutes() });
+    await load([...letters.map((l) => mine(`1${l}`)), seat('2A')]);
+    await click(el('2A'));
+    http.expectNone('/api/seats/s2A/hold');
+    expect(text(fixture)).toContain('Puedes elegir hasta 6 asientos.');
+
+    await click(el('1A'));
+    const release = http.expectOne('/api/seats/s1A/hold');
+    expect(release.request.method).toBe('DELETE');
+    release.flush(null);
+    await load([...letters.slice(1).map((l) => mine(`1${l}`)), seat('1A'), seat('2A')]);
+    expect(el('1A').getAttribute('aria-label')).toContain('libre');
     fixture.destroy();
   });
 
@@ -94,16 +126,20 @@ describe('mapa de asientos', () => {
     await load([seat('1C', { status: 'HELD', heldByMe: true, heldUntil: inFiveMinutes() })]);
     await click(button(fixture, 'Continuar al pago'));
     const component = fixture.componentInstance as unknown as {
-      confirm(p: { passengerName: string; token: 'tok_ok' }): void;
+      confirm(p: BookingRequest): void;
     };
-    component.confirm({ passengerName: 'Ana', token: 'tok_ok' });
+    const request: BookingRequest = {
+      passengers: [{ seatId: 's1C', passengerName: 'Ana' }],
+      paymentToken: 'tok_ok',
+    };
+    component.confirm(request);
     http.expectOne('/api/bookings').flush({ message: 'Venció' }, { status: 409, statusText: 'x' });
     await load([seat('1C', { status: 'HELD' })]);
     expect(text(fixture)).toContain('No se pudo confirmar.');
-    await click(button(fixture, 'Elegir otro asiento'));
+    await click(button(fixture, 'Revisar mis asientos'));
     expect(text(fixture)).not.toContain('No se pudo confirmar.');
     // Sin asiento propio, confirmar no envía nada.
-    component.confirm({ passengerName: 'Ana', token: 'tok_ok' });
+    component.confirm(request);
     http.expectNone('/api/bookings');
     fixture.destroy();
   });
@@ -120,7 +156,7 @@ describe('mapa de asientos', () => {
     await click(el('1C'));
     http.expectNone('/api/seats/s1C/hold');
 
-    await click(button(fixture, 'Liberar asiento'));
+    await click(button(fixture, 'Liberar'));
     http.expectOne('/api/seats/s1A/hold').flush({}, { status: 500, statusText: 'x' });
     await load([seat('1D')]);
 

@@ -103,7 +103,10 @@ export function escribir({ sessions, seats }) {
     'liberar 204': (r) => r.status === 204,
   });
   check(hold(), { 'bloquear 200': (r) => r.status === 200 });
-  const booking = JSON.stringify({ seatId: seat, passengerName: 'Carga', paymentToken: 'tok_ok' });
+  const booking = JSON.stringify({
+    passengers: [{ seatId: seat, passengerName: 'Carga' }],
+    paymentToken: 'tok_ok',
+  });
   const key = `x3-${started}-${user}-${n}`;
   check(
     http.post(

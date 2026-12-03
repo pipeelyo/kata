@@ -53,7 +53,8 @@ Cada módulo: `domain ← application ← infrastructure / interface`. Los módu
 ## Reglas de negocio y cómo se cumplen
 
 - **Bloqueo (5 min):** un solo `UPDATE` condicional (libre o vencido). Cero filas = 409.
-- **Un bloqueo por pasajero:** al tomar otro asiento se libera el anterior en la misma transacción; un índice único parcial lo fuerza en la base.
+- **Hasta 6 bloqueos por pasajero, de un solo vuelo:** al tomar un asiento de otro vuelo se liberan los anteriores en la misma transacción. El tope lo hace cumplir la API: un candado por pasajero (`pg_advisory_xact_lock`) y luego el conteo, para que dos solicitudes a la vez no lo pasen. Desde el 2026-12-03; antes era un solo asiento, forzado por un índice único.
+- **Compra de varios:** `POST /bookings` recibe de 1 a 6 asientos con su pasajero, cobra el total una vez y deja una reserva con código por asiento. Todo o nada.
 - **Confirmación:** una transacción: clave de idempotencia → vuelo `FOR SHARE` → asiento `HELD` propio y vigente → pago → reserva → eventos.
 - **Liberación por administración:** `DELETE /seats/:id/admin-hold`, solo `ADMIN`; libera un bloqueo temporal de cualquiera, nunca una reserva confirmada. Con `POST` retiene una silla libre 5 minutos, sin pasajero.
 - **Venta manual:** `POST /seats/:id/admin-sale` deja la silla vendida sin reserva; `DELETE` la desbloquea solo si no tiene reserva. Reutiliza `SeatBooked` y `SeatReleased`.

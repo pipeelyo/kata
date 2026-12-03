@@ -21,8 +21,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('confirmación de la reserva', (
   const confirm = (seatId: string, userId: string) =>
     t.app.get(ConfirmBooking).execute({
       userId,
-      seatId,
-      passengerName: 'Prueba',
+      passengers: [{ seatId, passengerName: 'Prueba' }],
       paymentToken: 'tok_ok',
       idempotencyKey: randomUUID(),
       requestHash: 'h',
@@ -46,7 +45,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('confirmación de la reserva', (
     const [seat, user] = [t.seats[2]!, randomUUID()];
     await hold(seat, user);
     const result = await confirm(seat, user);
-    expect(result.ok && result.value.code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    expect(result.ok && result.value.bookings[0]!.code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect((await t.db.seat.findUniqueOrThrow({ where: { id: seat } })).status).toBe('BOOKED');
   });
 

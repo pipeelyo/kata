@@ -808,15 +808,32 @@ main > :not(router-outlet) {
   padding-top: var(--gap);
   text-align: center;
 }
-.side-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--gap-sm);
+.picked {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.side-head.split {
+.picked li {
+  display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--gap-sm) 0;
+  font-size: 1.2rem;
+}
+.picked li > span {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.detail dd.muted.num {
+  font-size: 1rem;
+  font-weight: 400;
+}
+.ticket-total {
+  text-align: center;
+  font-size: 1.2rem;
+  margin: var(--gap) 0 0;
 }
 .side p {
   margin: 0;
@@ -826,9 +843,6 @@ main > :not(router-outlet) {
   align-self: center;
   min-height: 44px;
   padding: 6px 20px;
-}
-.side-head .btn.small {
-  align-self: auto;
 }
 .detail {
   display: grid;

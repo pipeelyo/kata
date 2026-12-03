@@ -1,4 +1,5 @@
 export const HOLD_TTL_MS = 5 * 60 * 1000;
+export const MAX_SEATS_PER_PURCHASE = 6;
 
 export type SeatStatus = 'AVAILABLE' | 'HELD' | 'BOOKED';
 

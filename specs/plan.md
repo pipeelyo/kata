@@ -51,6 +51,11 @@ dice dónde vive cada cosa y qué falta para cumplir las especificaciones.
 - Pantalla «Administrar vuelos» (solo `ADMIN`) para cambiar el estado (añadida el 2026-12-02; antes solo por la API).
 - Dentro de cada vuelo, el `ADMIN` ve las sillas y libera bloqueos ajenos (`DELETE /seats/:id/admin-hold`, auditado). También puede dejar una silla libre esperando pago (`POST`, sin pasajero, 5 minutos). El 2026-12-02 se añadió la venta manual (`POST /seats/:id/admin-sale`): sin pasajero ni reserva, y el `ADMIN` puede deshacerla (`DELETE`). Las compras de pasajeros no se anulan.
 
+- **Varios asientos por compra (2026-12-03):** hasta 6 de un mismo vuelo, un nombre por asiento y un
+  solo pago; reemplaza «un bloqueo por pasajero». Se retira el índice único de `held_by` (el tope pasa
+  a la API con un candado por pasajero) y la reserva pasa a ser única por (`user_id`,
+  `idempotency_key`, `seat_id`).
+
 ## Cambios pendientes sobre el prototipo
 
 1. **Un bloqueo por pasajero.** Índice único parcial en `seats(held_by)` con `status = 'HELD'`.

@@ -19,6 +19,9 @@ segunda reserva. El cobro real está fuera de alcance.
 
 ## Casos límite
 
+- Compra de varios asientos (de 1 a 6): un pasajero por asiento, un solo pago por el total y un código
+  por asiento. Todo o nada: si un bloqueo venció o el pago se rechaza, no se reserva ninguno.
+- Lista vacía, con un asiento repetido o con más de 6: 400. Asientos de vuelos distintos: 409.
 - Misma clave con la primera solicitud aún en curso: 409.
 - Misma clave con un pedido distinto: 422.
 - Sin clave de idempotencia: 400.

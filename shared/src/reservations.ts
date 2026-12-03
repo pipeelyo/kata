@@ -34,9 +34,9 @@ export interface Occupancy {
 }
 
 export type PaymentToken = 'tok_ok' | 'tok_declined';
+/** Entre 1 y 6 asientos del mismo vuelo en un solo pago. */
 export interface BookingRequest {
-  seatId: string;
-  passengerName: string;
+  passengers: { seatId: string; passengerName: string }[];
   paymentToken: PaymentToken;
 }
 export interface Booking {
@@ -49,6 +49,11 @@ export interface Booking {
   amount: number;
   currency: string;
   createdAt: string;
+}
+export interface Purchase {
+  bookings: Booking[];
+  total: number;
+  currency: string;
 }
 
 /** Mensajes del canal GET /events/stream. No llevan datos del titular del bloqueo. */

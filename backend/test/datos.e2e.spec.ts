@@ -134,9 +134,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
       .post('/api/bookings')
       .set('x-csrf-token', csrf)
       .set('idempotency-key', randomUUID())
-      .send({ seatId: seat, passengerName: 'Ana', paymentToken: 'tok_ok' })
+      .send({ passengers: [{ seatId: seat, passengerName: 'Ana' }], paymentToken: 'tok_ok' })
       .expect(409);
-    // Retener varias a la vez es posible: el límite de una es por pasajero.
+    // Retener varias a la vez es posible: el tope de 6 es solo por pasajero.
     await admin.post(`/api/seats/${t.seats[2]}/admin-hold`).expect(200);
     await admin.del(`/api/seats/${t.seats[2]}/admin-hold`).expect(204);
     await admin.del(`/api/seats/${seat}/admin-hold`).expect(204);
@@ -165,7 +165,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
       .post('/api/bookings')
       .set('x-csrf-token', csrf)
       .set('idempotency-key', randomUUID())
-      .send({ seatId: seat, passengerName: 'Ana', paymentToken: 'tok_ok' })
+      .send({ passengers: [{ seatId: seat, passengerName: 'Ana' }], paymentToken: 'tok_ok' })
       .expect(201);
     await admin.del(`/api/seats/${seat}/admin-sale`).expect(409);
     expect((await mine()).status).toBe('BOOKED');
@@ -246,11 +246,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
   });
 
   it('reservas: mapa, ocupación, soltar y rechazos', async () => {
-    // admin como pasajero: un pasajero solo tiene un bloqueo, y otros archivos usan a ana y beto en paralelo.
+    // admin como pasajero: otros archivos usan a ana y beto en paralelo.
     const holder = await login('admin@local.test');
     const beto = await login('beto@local.test');
     const [seat, other] = t.seats as [string, string, string];
     const nothing = randomUUID();
+    // Los casos anteriores pueden dejar bloqueos en este vuelo.
+    await t.db.seat.updateMany({
+      where: { flightId: t.flightId },
+      data: { status: 'AVAILABLE', heldBy: null, heldUntil: null },
+    });
 
     await holder.post(`/api/seats/${nothing}/hold`).expect(404);
     await holder.del(`/api/seats/${nothing}/hold`).expect(404);
@@ -271,13 +276,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('datos: bordes contra Postgres',
       user
         .post('/api/bookings')
         .set('idempotency-key', randomUUID())
-        .send({ seatId, passengerName: 'Ana', paymentToken });
+        .send({ passengers: [{ seatId, passengerName: 'Ana' }], paymentToken });
     await book(holder, nothing).expect(404);
     await book(holder, other).expect(409);
     await book(holder, seat, 'tok_declined').expect(422);
     await holder
       .post('/api/bookings')
-      .send({ seatId: seat, passengerName: 'Ana', paymentToken: 'tok_ok' })
+      .send({ passengers: [{ seatId: seat, passengerName: 'Ana' }], paymentToken: 'tok_ok' })
       .expect(400);
     await holder.del(`/api/seats/${seat}/hold`).expect(204);
 

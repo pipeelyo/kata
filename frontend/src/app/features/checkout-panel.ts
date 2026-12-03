@@ -1,6 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PaymentToken } from '@repo/contracts';
+import { BookingRequest, PaymentToken, Seat } from '@repo/contracts';
 import { Icon } from '../ui/icon';
 
 /** HU3: pago ficticio. Los datos de tarjeta son de adorno: ni se editan ni salen del navegador. */
@@ -24,11 +24,19 @@ import { Icon } from '../ui/icon';
       <p class="muted">
         Pago simulado: no se realiza ningún cobro ni se guardan datos financieros.
       </p>
-      <form class="pay-form" (ngSubmit)="pay.emit({ passengerName: name.trim(), token: token })">
-        <label class="field wide">
-          Nombre del pasajero
-          <input name="passenger" required minlength="2" maxlength="80" [(ngModel)]="name" />
-        </label>
+      <form class="pay-form" (ngSubmit)="submit()">
+        @for (seat of seats(); track seat.id) {
+          <label class="field wide">
+            Nombre del pasajero · asiento {{ seat.label }}
+            <input
+              [name]="'passenger-' + seat.label"
+              required
+              minlength="2"
+              maxlength="80"
+              [(ngModel)]="names[seat.id]"
+            />
+          </label>
+        }
         <label class="field">
           Número de tarjeta
           <span class="with-icon">
@@ -38,7 +46,7 @@ import { Icon } from '../ui/icon';
         </label>
         <label class="field">Vence <input value="12/30" readonly /></label>
         <label class="field">CVV <input value="123" readonly /></label>
-        <button class="btn big wide" type="submit" [disabled]="busy() || name.trim().length < 2">
+        <button class="btn big wide" type="submit" [disabled]="busy() || !complete()">
           <app-icon name="lock" /> Confirmar reserva
         </button>
       </form>
@@ -46,8 +54,23 @@ import { Icon } from '../ui/icon';
   `,
 })
 export class CheckoutPanel {
+  readonly seats = input.required<Seat[]>();
   readonly busy = input(false);
-  readonly pay = output<{ passengerName: string; token: PaymentToken }>();
-  protected name = '';
+  readonly pay = output<BookingRequest>();
+  protected names: Record<string, string> = {};
   protected token: PaymentToken = 'tok_ok';
+
+  protected complete(): boolean {
+    return this.seats().every((s) => (this.names[s.id]?.trim().length ?? 0) >= 2);
+  }
+
+  protected submit(): void {
+    this.pay.emit({
+      passengers: this.seats().map((s) => ({
+        seatId: s.id,
+        passengerName: this.names[s.id]!.trim(),
+      })),
+      paymentToken: this.token,
+    });
+  }
 }

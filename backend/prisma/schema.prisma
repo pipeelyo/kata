@@ -172,7 +172,7 @@ model Booking {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   seat           Seat     @relation(fields: [seatId], references: [id])
 
-  @@unique([userId, idempotencyKey])
+  @@unique([userId, idempotencyKey, seatId])
   @@map("bookings")
   @@schema("reservations")
 }

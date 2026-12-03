@@ -67,7 +67,10 @@ describe.skipIf(!url)('reservas (e2e con Postgres)', () => {
     const post = (path: string) => agent.post(path).set('x-csrf-token', csrf);
     return { agent, post, csrf };
   };
-  const body = (seatId: string) => ({ seatId, passengerName: 'Ana', paymentToken: 'tok_ok' });
+  const body = (seatId: string) => ({
+    passengers: [{ seatId, passengerName: 'Ana' }],
+    paymentToken: 'tok_ok',
+  });
 
   it('20 solicitudes simultáneas sobre el mismo asiento: exactamente un 200 y 19 409', async () => {
     const users = [await login('ana@local.test'), await login('beto@local.test')];

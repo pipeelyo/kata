@@ -7,7 +7,7 @@ import {
   ok,
   type UnitOfWork,
 } from '../../../shared-kernel/index.js';
-import { HOLD_TTL_MS } from '../domain/seat.js';
+import { HOLD_TTL_MS, MAX_SEATS_PER_PURCHASE } from '../domain/seat.js';
 import type { FlightGate, SeatRepository } from './ports.js';
 import { seatEvent } from './seat-events.js';
 
@@ -30,8 +30,16 @@ export class HoldSeat {
 
       const now = this.clock.now();
       const until = new Date(now.getTime() + HOLD_TTL_MS);
-      // Si el nuevo no se consigue, el error revierte la transacción y conserva el anterior.
-      const released = cmd.forAdmin ? [] : await this.seats.releaseOthers(cmd.userId, seat.id);
+      // Si el nuevo no se consigue, el error revierte la transacción y conserva los anteriores.
+      const released = cmd.forAdmin
+        ? []
+        : await this.seats.releaseOtherFlights(cmd.userId, seat.flightId);
+      if (
+        !cmd.forAdmin &&
+        (await this.seats.countHolds(cmd.userId, now)) >= MAX_SEATS_PER_PURCHASE
+      ) {
+        return err(new ConflictError(`Puedes elegir hasta ${MAX_SEATS_PER_PURCHASE} asientos`));
+      }
       const holder = cmd.forAdmin ? null : cmd.userId;
       if (!(await this.seats.tryHold(seat.id, holder, until, now))) {
         return err(new ConflictError('El asiento ya está bloqueado o reservado'));

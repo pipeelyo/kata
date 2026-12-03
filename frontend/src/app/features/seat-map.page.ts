@@ -8,11 +8,12 @@ import {
   OnDestroy,
   OnInit,
   signal,
+  untracked,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { FlightSummary, PaymentToken, Seat } from '@repo/contracts';
-import { SeatMapStore } from '../state/seat-map.store';
+import { BookingRequest, FlightSummary, Seat } from '@repo/contracts';
+import { MAX_SEATS, SeatMapStore } from '../state/seat-map.store';
 import { ConnectionBadge } from '../ui/connection-badge';
 import { CITY, money, position, seatRows } from '../ui/format';
 import { Icon } from '../ui/icon';
@@ -23,7 +24,7 @@ import { CheckoutPanel } from './checkout-panel';
   providers: [SeatMapStore],
   template: `
     <div class="seat-head">
-      @if (paying() && store.mine() && !store.booking()) {
+      @if (paying() && store.mine().length && !store.purchase()) {
         <button class="btn link" type="button" (click)="paying.set(false)">
           <app-icon name="back" /> Volver al mapa
         </button>
@@ -47,16 +48,18 @@ import { CheckoutPanel } from './checkout-panel';
     }
 
     <div class="layout">
-      @if (store.booking(); as b) {
+      @if (store.purchase(); as p) {
         <section class="ticket" aria-label="Boleto" animate.enter="enter">
           <header>
             <h1>Reserva confirmada</h1>
-            <p>El asiento quedó reservado de forma permanente.</p>
+            <p>
+              {{
+                p.bookings.length > 1
+                  ? 'Los asientos quedaron reservados de forma permanente.'
+                  : 'El asiento quedó reservado de forma permanente.'
+              }}
+            </p>
           </header>
-          <div class="ticket-code">
-            <span>Código de reserva</span>
-            <span class="code">{{ b.code }}</span>
-          </div>
           <div class="ticket-body">
             @if (flight; as f) {
               <ul class="ticket-route num">
@@ -68,45 +71,49 @@ import { CheckoutPanel } from './checkout-panel';
                   {{ f.arrivesAt | date: 'HH:mm' }}
                 </li>
               </ul>
+              <p class="ticket-total">Vuelo {{ f.code }}</p>
             }
-            <dl class="detail">
-              <div>
-                <dt>Pasajero</dt>
-                <dd>{{ b.passengerName }}</dd>
-              </div>
-              <div>
-                <dt>Asiento</dt>
-                <dd>
-                  {{ b.seatLabel }} <small>{{ position(b.seatLabel) }}</small>
-                </dd>
-              </div>
-              @if (flight; as f) {
-                <div>
-                  <dt>Vuelo</dt>
-                  <dd>{{ f.code }}</dd>
-                </div>
-              }
-              <div>
-                <dt>Total simulado</dt>
-                <dd class="num">{{ money(b.amount, b.currency) }}</dd>
-              </div>
-            </dl>
           </div>
+          @for (b of p.bookings; track b.seatId) {
+            <div class="ticket-code">
+              <span>Código de reserva</span>
+              <span class="code">{{ b.code }}</span>
+            </div>
+            <div class="ticket-body">
+              <dl class="detail">
+                <div>
+                  <dt>Pasajero</dt>
+                  <dd>{{ b.passengerName }}</dd>
+                </div>
+                <div>
+                  <dt>Asiento</dt>
+                  <dd>
+                    {{ b.seatLabel }} <small>{{ position(b.seatLabel) }}</small>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          }
+          <p class="ticket-total num">Total simulado: {{ money(p.total, p.currency) }}</p>
           <footer><a class="btn big" routerLink="/">Buscar otro vuelo</a></footer>
         </section>
       } @else {
         <div class="stage">
-          @if (paying() && store.mine()) {
+          @if (paying() && store.mine().length) {
             <app-checkout-panel
               animate.enter="enter"
               animate.leave="leave"
+              [seats]="store.mine()"
               [busy]="store.busy()"
               (pay)="confirm($event)"
             />
           } @else {
             <section class="card" animate.enter="enter" animate.leave="leave">
-              <h1>Elige tu asiento</h1>
-              <p class="muted">Cabina 3 + 3. Usa las flechas del teclado y Enter para elegir.</p>
+              <h1>Elige tus asientos</h1>
+              <p class="muted">
+                Hasta {{ max }} por compra; pulsa uno tuyo para liberarlo. Usa las flechas del
+                teclado y Enter.
+              </p>
               @if (occupancy(); as o) {
                 <div class="occupancy-strip num">
                   <p>
@@ -156,7 +163,7 @@ import { CheckoutPanel } from './checkout-panel';
                         [class.mine]="seat.heldByMe"
                         [attr.data-seat]="seat.id"
                         [attr.aria-label]="'Asiento ' + seat.label + ', ' + describe(seat)"
-                        [attr.aria-disabled]="seat.status !== 'AVAILABLE'"
+                        [attr.aria-disabled]="seat.status !== 'AVAILABLE' && !seat.heldByMe"
                         [tabindex]="seat.id === focused() ? 0 : -1"
                         (focus)="focusedSeat.set(seat.id)"
                         (click)="store.select(seat)"
@@ -172,54 +179,61 @@ import { CheckoutPanel } from './checkout-panel';
           }
         </div>
 
-        <aside class="side" aria-label="Resumen del asiento">
-          <div class="side-head" [class.split]="paying() && store.mine()">
-            <h2>Resumen del asiento</h2>
-            @if (paying() && store.mine(); as mine) {
-              <button class="btn alt small" type="button" (click)="store.release(mine.id)">
-                Liberar asiento
-              </button>
-            }
-          </div>
+        <aside class="side" aria-label="Resumen de tus asientos">
+          <h2>Resumen de tus asientos</h2>
           @if (store.conflict()) {
             <div class="notice error" role="alert">
               <span>
-                <strong>No se pudo confirmar.</strong> El bloqueo venció o el asiento lo tomó otra
-                persona.
+                <strong>No se pudo confirmar.</strong> Un bloqueo venció o el asiento lo tomó otra
+                persona. No se reservó ninguno.
               </span>
-              <button class="btn" type="button" (click)="chooseAgain()">Elegir otro asiento</button>
+              <button class="btn" type="button" (click)="chooseAgain()">
+                Revisar mis asientos
+              </button>
             </div>
           }
-          @if (store.mine(); as mine) {
+          @if (store.mine().length) {
             <div class="notice timer" [class.warn]="!urgent()" [class.error]="urgent()">
               <strong>Bloqueo temporal activo</strong>
               <b class="num">{{ countdown() }}</b>
             </div>
-            <dl class="detail">
-              <div>
-                <dt>Asiento</dt>
-                <dd>
-                  {{ mine.label }} <small>{{ position(mine.label) }}</small>
-                </dd>
-              </div>
-              @if (flight; as f) {
+            <ul class="picked">
+              @for (s of store.mine(); track s.id) {
+                <li>
+                  <span>
+                    <strong>{{ s.label }}</strong> <small>{{ position(s.label) }}</small>
+                  </span>
+                  <button
+                    class="btn alt small"
+                    type="button"
+                    [attr.aria-label]="'Liberar asiento ' + s.label"
+                    [disabled]="store.busy()"
+                    (click)="store.release(s.id)"
+                  >
+                    Liberar
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (flight; as f) {
+              <dl class="detail">
                 <div>
                   <dt>Total simulado</dt>
-                  <dd class="num">{{ money(f.price, f.currency) }}</dd>
+                  <dd class="num">{{ money(f.price * store.mine().length, f.currency) }}</dd>
+                  <dd class="muted num">
+                    {{ store.mine().length }} × {{ money(f.price, f.currency) }}
+                  </dd>
                 </div>
-              }
-            </dl>
+              </dl>
+            }
             @if (!paying()) {
               <button class="btn big" type="button" (click)="paying.set(true)">
                 Continuar al pago <app-icon name="next" />
               </button>
-              <button class="btn alt small" type="button" (click)="store.release(mine.id)">
-                Liberar asiento
-              </button>
             }
           } @else {
             <p class="muted">
-              Elige un asiento libre: quedará bloqueado para ti durante 5 minutos.
+              Elige uno o varios asientos libres: quedarán bloqueados para ti durante 5 minutos.
             </p>
             <button class="btn big" disabled>Continuar al pago <app-icon name="next" /></button>
           }
@@ -233,6 +247,7 @@ export class SeatMapPage implements OnInit, OnDestroy {
   protected readonly store = inject(SeatMapStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly money = money;
+  protected readonly max = MAX_SEATS;
   protected readonly cities = CITY;
   protected readonly position = position;
   /** Llega desde la búsqueda; al abrir la URL directa no está y se omite. */
@@ -259,10 +274,17 @@ export class SeatMapPage implements OnInit, OnDestroy {
 
   private readonly now = signal(Date.now());
   private readonly clock = setInterval(() => this.now.set(Date.now()), 1000);
+  /** El primero en vencer manda: la compra es todo o nada. */
+  private readonly first = computed(
+    () =>
+      [...this.store.mine()].sort((a, b) => a.heldUntil!.localeCompare(b.heldUntil!))[0] ?? null,
+  );
   private readonly secondsLeft = computed(() => {
-    const until = this.store.mine()?.heldUntil;
+    const until = this.first()?.heldUntil;
     return until ? Math.max(0, Math.round((Date.parse(until) - this.now()) / 1000)) : 0;
   });
+  /** Booleano aparte: así el aviso corre una vez y no con cada cambio del mapa. */
+  private readonly expired = computed(() => !!this.first() && this.secondsLeft() === 0);
   protected readonly countdown = computed(() => {
     const s = this.secondsLeft();
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -272,10 +294,12 @@ export class SeatMapPage implements OnInit, OnDestroy {
   constructor() {
     // Al llegar a 0:00 se pide el mapa: el servidor ya considera libre el asiento.
     effect(() => {
-      if (this.store.mine() && this.secondsLeft() === 0) {
-        this.paying.set(false);
-        this.store.message.set('Tu bloqueo venció. Elige un asiento de nuevo.');
-        void this.store.load();
+      if (this.expired()) {
+        untracked(() => {
+          this.paying.set(false);
+          this.store.message.set('Tu bloqueo venció. Revisa tus asientos.');
+          void this.store.load();
+        });
       }
     });
   }
@@ -313,13 +337,8 @@ export class SeatMapPage implements OnInit, OnDestroy {
     this.store.message.set('');
   }
 
-  protected confirm(payment: { passengerName: string; token: PaymentToken }): void {
-    const seat = this.store.mine();
-    if (!seat) return;
-    void this.store.confirm({
-      seatId: seat.id,
-      passengerName: payment.passengerName,
-      paymentToken: payment.token,
-    });
+  protected confirm(payment: BookingRequest): void {
+    if (!this.store.mine().length) return;
+    void this.store.confirm(payment);
   }
 }

@@ -175,8 +175,8 @@
     NOTE('Si el canal cae: reintento de 1 a 15 s y refresco cada 4 s; al volver pide el estado completo')
   ],'Detalle: dos usuarios piden la misma silla, solo un UPDATE la guarda y SSE avisa');
   D.q3=seq([Pt('ang','Angular','comp','«cliente web»'),Pt('api','API Nest','comp','«componente»'),Pt('pg','Postgres','db','«datastore»'),Pt('sse','Stream SSE','q','«canal»'),Pt('oth','Otros clientes','comp','«cliente web»')],[
-    M('ang','api','POST /bookings + clave'),
-    M('api','pg','UPDATE asiento + reserva'),
+    M('ang','api','POST /bookings (1 a 6) + clave'),
+    M('api','pg','UPDATE y reserva por asiento'),
     {t:'alt',c:'[bloqueo vigente y propio]',body:[
       M('pg','api','ok · código único',{r:1}),
       M('api','sse','SeatBooked (outbox)',{p:1}),
@@ -372,8 +372,8 @@
     s+=pk(8,8,300,372,'esquema flights')+pk(328,8,320,484,'esquema reservations')+pk(668,8,324,450,'esquema platform')+pk(8,396,300,196,'esquema identity')+pk(328,508,320,252,'esquema audit');
     s+=u.tbl(24,50,268,'b','flights',[['PK','id','uuid'],['','code','text'],['','origin','text'],['','destination','text'],['','departs_at','timestamptz'],['','arrives_at','timestamptz'],['','status','flight_status']]);
     s+=u.tbl(24,236,268,'b','fares',[['PK','id','uuid'],['FK','flight_id','uuid'],['','cabin','text'],['','amount','numeric'],['','currency','text']]);
-    s+=u.tbl(344,50,288,'r','seats',[['PK','id','uuid'],['','flight_id','uuid'],['UQ','flight_id + label',''],['','row','int'],['','status','seat_status'],['UQ','held_by (si HELD)','uuid'],['','held_until','timestamptz']]);
-    s+=u.tbl(344,236,288,'r','bookings',[['PK','id','uuid'],['UQ','code','text'],['','flight_id','uuid'],['FK','seat_id (única)','uuid'],['','user_id','uuid'],['UQ','user_id + idempotency_key',''],['','passenger_name','text'],['','payment_ref','text'],['','amount','numeric'],['','currency','text'],['','created_at','timestamptz']]);
+    s+=u.tbl(344,50,288,'r','seats',[['PK','id','uuid'],['','flight_id','uuid'],['UQ','flight_id + label',''],['','row','int'],['','status','seat_status'],['','held_by','uuid'],['','held_until','timestamptz']]);
+    s+=u.tbl(344,236,288,'r','bookings',[['PK','id','uuid'],['UQ','code','text'],['','flight_id','uuid'],['FK','seat_id (única)','uuid'],['','user_id','uuid'],['UQ','user_id + key + seat_id',''],['','passenger_name','text'],['','payment_ref','text'],['','amount','numeric'],['','currency','text'],['','created_at','timestamptz']]);
     s+=u.tbl(684,50,292,'o','outbox_events',[['PK','id','uuid'],['','aggregate_type','text'],['','aggregate_id','text'],['','type','text'],['','payload','jsonb'],['','actor_id','uuid'],['','request_id','text'],['','occurred_at','timestamptz'],['','published_at','timestamptz'],['','attempts','int']]);
     s+=u.tbl(684,296,292,'o','idempotency_keys',[['PK','scope + key','text'],['','request_hash','text'],['','status','int'],['','response','jsonb'],['','created_at','timestamptz']]);
     s+=u.tbl(24,436,268,'b','profiles',[['PK','id','uuid'],['UQ','email','text'],['','display_name','text'],['','role','role'],['','created_at','timestamptz'],['','updated_at','timestamptz']]);
@@ -386,7 +386,7 @@
     s+='<text class="sl" x="658" y="362" text-anchor="middle">clave</text>';
     s+=u.ar([[344,612],[158,612],[158,582]],'por valor',250,604,{dash:1});
     s+=u.legend(668,490,[['ln','llave foránea'],['ln','por valor','dash']]);
-    s+='<text class="ds" x="668" y="518">PK llave primaria · FK foránea · UQ única</text><text class="ds" x="668" y="536">Una reserva por asiento</text><text class="ds" x="668" y="554">Un asiento bloqueado por pasajero (índice parcial)</text><text class="ds" x="668" y="572">Sin llaves foráneas entre esquemas</text>';
+    s+='<text class="ds" x="668" y="518">PK llave primaria · FK foránea · UQ única</text><text class="ds" x="668" y="536">Una reserva por asiento</text><text class="ds" x="668" y="554">Hasta 6 bloqueos por pasajero (lo exige la API)</text><text class="ds" x="668" y="572">Sin llaves foráneas entre esquemas</text>';
     return s+'</svg>';}
 
   /* ---- Desarrollo: diagrama de paquetes ---- */
