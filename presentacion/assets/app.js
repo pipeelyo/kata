@@ -148,6 +148,32 @@
       M('api','b','409 · recarga el mapa',{r:1})
     ]}
   ],'Secuencia de HU2: dos usuarios disputan el asiento 12C');
+  D.q5=seq([Pt('a','Usuario A','comp','«cliente web»'),Pt('b','Usuario B','comp','«cliente web»'),Pt('api','API Nest','comp','«caso de uso»'),Pt('pg','Postgres','db','«datastore»'),Pt('hub','Outbox y SSE','q','«en la API»')],[
+    NOTE('Al abrir el mapa, cada navegador deja abierto un canal SSE (EventSource)'),
+    M('a','hub','GET /events/stream',{p:1}),
+    M('b','hub','GET /events/stream',{p:1}),
+    NOTE('A y B piden la misma silla casi a la vez; cada petición abre su transacción'),
+    M('a','api','POST /seats/:id/hold'),
+    M('b','api','POST /seats/:id/hold'),
+    NOTE("UPDATE seats SET status = 'HELD', held_by = usuario, held_until = ahora + 5 min"),
+    NOTE("WHERE id = silla AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until <= ahora))"),
+    M('api','pg','UPDATE de A'),
+    M('pg','api','1 fila: gana A',{r:1}),
+    M('api','pg','UPDATE de B (espera la fila)'),
+    M('api','pg','A: INSERT outbox + COMMIT'),
+    NOTE('Con el COMMIT de A, Postgres vuelve a evaluar la condición para B: ya no se cumple'),
+    M('pg','api','0 filas: pierde B',{r:1}),
+    M('api','a','200 · bloqueada 5 min',{r:1}),
+    M('api','b','409 · recarga el mapa',{r:1}),
+    NOTE('Aparte de la petición, la API revisa el outbox'),
+    M('hub','pg','lee eventos pendientes'),
+    M('pg','hub','SeatHeld',{r:1}),
+    M('hub','pg','pg_notify'),
+    M('pg','hub','LISTEN en cada instancia',{p:1}),
+    M('hub','a','SeatHeld por SSE',{p:1}),
+    M('hub','b','SeatHeld por SSE',{p:1}),
+    NOTE('Si el canal cae: reintento de 1 a 15 s y refresco cada 4 s; al volver pide el estado completo')
+  ],'Detalle: dos usuarios piden la misma silla, solo un UPDATE la guarda y SSE avisa');
   D.q3=seq([Pt('ang','Angular','comp','«cliente web»'),Pt('api','API Nest','comp','«componente»'),Pt('pg','Postgres','db','«datastore»'),Pt('sse','Stream SSE','q','«canal»'),Pt('oth','Otros clientes','comp','«cliente web»')],[
     M('ang','api','POST /bookings + clave'),
     M('api','pg','UPDATE asiento + reserva'),
@@ -557,7 +583,8 @@
     ['prompts',c(4),0,'Prompt de diseño.'],
     ['prompts',c(5),0,'Prompt de construcción.'],
     ['prompts',c(6),0,'Prompt de la aplicación, guiado por especificaciones.'],
-    ['glosario','',0,'Términos, por si preguntan.']]]
+    ['glosario','',0,'Términos, por si preguntan.'],
+    ['vistas','#p-seq>h3,#s-sse',0,'Cómo se guarda una sola vez y cómo llega el aviso por SSE.']]]
   ];
   var deck=[],acc=0;
   groups.forEach(function(g){g[2].forEach(function(d){acc+=d[2];deck.push({s:d[0],q:d[1],t:d[2],n:d[3],g:g[0],acc:acc});});});

@@ -475,12 +475,13 @@ export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
 
   <div class="panel" id="p-seq" role="tabpanel" aria-labelledby="tab-seq" hidden>
     <h3>Secuencias · cómo ocurre cada historia</h3>
-    <p class="lead">Qué pasa paso a paso y quién hace qué. Hay un diagrama por historia de usuario: elige una con los botones.</p>
+    <p class="lead">Qué pasa paso a paso y quién hace qué. Hay un diagrama por historia de usuario y uno de detalle del bloqueo y el aviso: elige una con los botones.</p>
     <div class="subnav" role="group" aria-label="Historias de usuario">
       <button class="pillb on" aria-pressed="true" data-sub="s-hu1" type="button">HU1 · Búsqueda de vuelos</button>
       <button class="pillb" aria-pressed="false" data-sub="s-hu2" type="button">HU2 · Bloqueo de asiento</button>
       <button class="pillb" aria-pressed="false" data-sub="s-hu3" type="button">HU3 · Confirmación</button>
       <button class="pillb" aria-pressed="false" data-sub="s-hu4" type="button">HU4 · Dashboard</button>
+      <button class="pillb" aria-pressed="false" data-sub="s-sse" type="button">Detalle · Bloqueo y SSE</button>
     </div>
 
     <div class="subpanel" id="s-hu1">
@@ -502,6 +503,12 @@ export const effectiveStatus = (seat: SeatState, now: Date): SeatStatus =&gt;
       <p class="lead">Muestra cómo el dashboard parte de los conteos del servidor y se mantiene al día con cada evento.</p>
       <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q4"></div></figure>
       <p>El dashboard vuelve a pedir los conteos ante cada bloqueo, reserva o expiración, así no se desvía con eventos repetidos. <code>pg_cron</code> libera los bloqueos vencidos y escribe el evento en el outbox. <b>Requisitos:</b> <a href="#sc-sec">T-4</a>.</p>
+    </div>
+    <div class="subpanel" id="s-sse" hidden>
+      <p class="lead">Muestra por qué solo un usuario guarda la silla y cómo se enteran los demás sin recargar.</p>
+      <figure class="frame" style="margin:10px 0"><div class="tools"><button class="btn dark" data-open type="button">Ampliar</button></div><div class="scroll" data-dia="q5"></div></figure>
+      <p><b>Una sola escritura.</b> No se pregunta primero si la silla está libre: la condición va dentro del <code>UPDATE</code>. Postgres bloquea la fila mientras A no termina; B espera y, al reevaluar, afecta cero filas y recibe 409. Antes, la misma transacción libera otro bloqueo del pasajero y comprueba que el vuelo esté a la venta; si algo falla, no se guarda nada.</p>
+      <p><b>SSE.</b> Es una respuesta HTTP que no se cierra: el servidor escribe en ella cada aviso y manda un latido cada 25 s. Solo va del servidor al navegador; las acciones van por REST. El aviso se guarda en el <code>outbox</code> junto con el cambio, así que no existe un bloqueo guardado sin su evento. Requisitos: C-1, T-1, T-2.</p>
     </div>
   </div>
 
