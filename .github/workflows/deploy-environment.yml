@@ -56,7 +56,7 @@ jobs:
       #    no deshace la base de datos.
       - name: Habilitar pnpm
         run: corepack enable
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -149,7 +149,7 @@ jobs:
         run: |
           # Un salto de línea pegado al copiar un valor rompe comandos sin que se vea en la UI.
           echo "$RAW_VARS" | jq -r 'to_entries[] | select(.value | type == "string") | "\(.key)=\(.value | gsub("\\s+"; ""))"' >> "$GITHUB_ENV"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Generar la redirección (la URL sale de la variable, no del repo)
